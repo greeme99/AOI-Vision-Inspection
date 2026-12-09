@@ -4,10 +4,10 @@
 [![Vite](https://img.shields.io/badge/Vite-6.x-646CFF?style=flat-square&logo=vite)](https://vitejs.dev/)
 [![React](https://img.shields.io/badge/React-19.x-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-4.x-38B2AC?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+[![Gemini VLM](https://img.shields.io/badge/VLM-Gemini%203.5%20Flash-4285F4?style=flat-square&logo=google)](https://ai.google.dev/)
 
 > **AOI-Vision Inspection**은 산업용 PCB, 기구물, 반도체 및 전자 부품의 품질 검사를 위해 개발된 **지능형 VLM(Vision-Language Model) 기반 자동 광학 검사(Automated Optical Inspection) 웹 시스템**입니다.  
-> 초고속 로컬 비전 처리 알고리즘과 멀티모달 AI 추론을 결합하여 결함을 실시간으로 감지하고, 불량 데이터를 스스로 학습하여 검사 정확도를 능동적으로 진화시킵니다.
+> 브라우저 내 초고속 로컬 비전 처리(OpenCV.js · TensorFlow.js/MobileNet)와 서버 측 멀티모달 VLM 추론(Gemini 3.5 Flash)을 결합하여 결함을 실시간으로 감지하고, 불량 데이터를 스스로 학습하여 검사 정확도를 능동적으로 진화시킵니다.
 
 ---
 
@@ -20,50 +20,130 @@
 | 🛠️ **Development App** | [https://ais-dev-wzl5zwcrdcpso3h3yn2wia-650867111857.asia-east1.run.app](https://ais-dev-wzl5zwcrdcpso3h3yn2wia-650867111857.asia-east1.run.app) | 실시간 핫리로드 개발 테스트 환경 |
 | 📦 **GitHub Repository** | [https://github.com/greeme99/AOI-Vision-Inspection](https://github.com/greeme99/AOI-Vision-Inspection) | 공식 소스코드 형상관리 원격 저장소 |
 
+> **참고**: GitHub Pages 정적 배포 환경에서는 클라이언트 로컬 비전/테스트 데이터셋 모드가 동작하며, `/api/inspect` (Gemini VLM 정밀 판정) 및 `/api/dev-bridge/*` (스마트폰 무선 브리지) API는 Express 백엔드(`server.ts`) 실행이 필요합니다.
+
 ---
 
 ## ✨ 핵심 기능 (Key Features)
 
-### 1. 📊 파레토(Pareto 80/20) 복합 결함 분석 대시보드
-- 결함 유형별 발생 빈도 및 **누적 점유율 곡선(80/20 임계치 가이드)** 실시간 시각화.
-- 주요 불량 요인(스크래치, 납땜 불량, 미세 크랙 등)을 집중 관리할 수 있는 우선순위 지표 제공.
-- 실시간 분석 리포트 CSV 및 이미지 내보내기 지원.
+### 1. 🤖 하이브리드 비전 + VLM 실시간 결함 판정
+- **골든 마스터(Golden Master) & ROI**: 기준 양품 이미지를 캡처/등록하고 `직사각형(Rect)` 또는 `자동 윤곽선(Auto Contour)` ROI를 설정해 로컬 CV 유사도 및 MobileNet 임베딩을 비교합니다.
+- **Gemini 3.5 Flash VLM 정밀 검사 (`POST /api/inspect`)**: 표면 손상(스크래치·찍힘·오염·변색), 조립 정렬(나사 누락·체결 불량), 예상 품목 매칭을 분석해 구조화된 JSON(`result`, `reason`, `confidence`, `defects` 바운딩 박스)으로 반환합니다.
 
-### 2. 🔊 Web Audio API 기반 무지연 청각 알람 (Audio Alert Engine)
-- 비동기 사운드 파일 다운로드 방식 대신 **Web Audio API 오실레이터(Oscillator)**를 통한 직접 파형 합성.
-- 판정 즉시 **0ms 레이턴시**로 명확한 OK 청각음(High Melodic Arpeggio) 및 NG 경고음(Low Staccato Alert) 출력.
-- 알람 음소거(Mute) 및 볼륨 세밀 조절 기능 내장.
+### 2. 📊 파레토(Pareto 80/20) 복합 결함 분석 & 트렌드 대시보드
+- `DefectParetoModal`: 결함 유형별 발생 빈도 및 **누적 점유율 곡선(80/20 임계치 가이드)**을 Recharts로 실시간 시각화합니다.
+- `SimilarityTrendChart`: 연속 검사 과정의 CV/AI 유사도 추이를 실시간 모니터링합니다.
+- 분석 리포트 CSV 및 이미지 내보내기를 지원합니다.
 
-### 3. 🧠 불량 지식베이스(Knowledge Base) & AI 자가 학습(Active Learning)
-- 검출된 NG 스냅샷 및 오탐/미탐 사례를 **피드백 모달**을 통해 실시간 DB로 등록.
-- 수집된 결함 데이터를 VLM 프롬프트의 Few-Shot Example로 자동 반영하여 **현장 환경에 맞춰 검사 AI가 스스로 학습하고 진화**.
-- JSON 불량 DB 가져오기/내보내기 백업 파이프라인 탑재.
+### 3. 🔊 Web Audio API 기반 무지연 청각 알람 (`audioAlert.ts`)
+- 비동기 사운드 파일 다운로드 대신 **Web Audio API 오실레이터(Oscillator)**로 파형을 직접 합성합니다.
+- 판정 즉시 **0ms 레이턴시**로 OK 청각음(High Melodic Arpeggio) 및 NG 경고음(Low Staccato Alert)을 출력하며 음소거 및 볼륨 조절을 지원합니다.
 
-### 4. 🔍 듀얼 줌(하드웨어 광학 줌 & 소프트웨어 디지털 줌) 제어
-- 산업용 USB/CSI 카메라의 **MediaTrackConstraints 광학 줌 API** 직접 연동.
-- 광학 줌 미지원 디바이스를 위한 캔버스 기반 고해상도 **디지털 줌 & 팬(Pan) 컨트롤러** 제공.
+### 4. 🧠 불량 지식베이스(Knowledge Base) & AI 자가 학습(Active Learning)
+- 검출된 NG 스냅샷과 오탐/미탐 사례를 `DefectFeedbackModal`을 통해 심각도(`CRITICAL` / `MAJOR` / `MINOR`)·메모와 함께 실시간 DB에 등록합니다.
+- `defectLearner.ts`가 축적된 불량 사례를 VLM 프롬프트의 Few-Shot Example로 자동 반영하여 현장 환경에 맞춰 검사 AI를 능동적으로 개선합니다.
+- JSON 불량 DB 가져오기/내보내기 백업을 지원합니다.
 
-### 5. 🎛️ 검사 감도 원클릭 프리셋 & 파라미터 튜닝
-- `엄격(Strict)`, `표준(Standard)`, `유연(Relaxed)` 등 공정별 1-클릭 감도 프리셋 전환.
-- Structural Similarity(SSIM), Edge Diff Threshold, AI Confidence Cutoff 등 상세 파라미터 실시간 조정.
+### 5. 🔍 듀얼 줌(광학 줌 & 디지털 줌) & 바코드/QR 스캔
+- 산업용 USB/CSI 카메라의 **MediaTrackConstraints 광학 줌 API** 제어 및 미지원 디바이스용 캔버스 기반 **디지털 줌 & 팬(Pan)** 컨트롤러를 제공합니다.
+- `barcodeScanner.ts`: `BarcodeDetector` Web API 기반으로 `qr_code`, `code_128`, `code_39`, `code_93` 등 1D/2D 바코드를 실시간 인식해 시리얼을 자동 매핑합니다.
 
-### 6. 📱 스마트폰 무선 브리지(Wireless Bridge Node)
-- 모바일 디바이스의 고화질 카메라를 무선 비전 노드로 연결하여 이동형 AOI 검사 환경 구성.
+### 6. 🎛️ 검사 감도 프리셋, 스마트폰 브리지 & 단독 HTML 내보내기
+- 공정별 검사 감도 프리셋 전환 및 SSIM·엣지 임계치·AI 신뢰도 컷오프 실시간 튜닝을 지원합니다.
+- `SmartphoneBridgeModal` & `/api/dev-bridge/*`: 모바일 디바이스 카메라 프레임과 바코드 스캔 결과를 무선 비전 노드로 연동합니다.
+- `standaloneExporter.ts`: 오프라인 환경에서도 단독 실행 가능한 Standalone HTML 패키징 내보내기를 지원합니다.
 
 ### 7. 🧪 E2E 관통테스트 시나리오 및 참조 데이터셋 (`TEST_SCENARIO.md`)
-- 10개 핵심 기능(하드웨어, 비전, AI, 음향, 파레토, 능동학습) 전구간 관통테스트 매트릭스 수록.
-- 10종의 결함 지식 시드(`defect-knowledge-seed.json`) 및 20건의 검사 이력(`inspection-history-seed.json`) 제공.
-- 지식베이스 모달 내 **[🧪 시나리오 테스트 데이터셋 로드]** 1-클릭 검증 버튼 지원.
+- 10개 핵심 기능(`TC-SYS-01` ~ `TC-INT-10`) 전구간 관통테스트 매트릭스를 제공합니다.
+- 10종의 결함 지식 시드(`test-dataset/defect-knowledge-seed.json`) 및 20건의 검사 이력(`test-dataset/inspection-history-seed.json`)을 포함하며, 지식베이스 모달 내 **[🧪 시나리오 테스트 데이터셋 로드]** 1-클릭 검증 버튼을 지원합니다.
 
 ---
 
 ## 🛠️ 기술 스택 (Tech Stack)
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS, Motion
-- **Icons & UI**: Lucide React, Headless UI Patterns
-- **Audio & Signal**: Web Audio API Sound Synthesizer
-- **Vision & Barcode**: HTML5 Canvas Vision Processing, QuaggaJS Barcode Scanner, WebRTC MediaStream
-- **Deployment & CI/CD**: GitHub Actions, GitHub Pages, Google Cloud Run
+| 구분 | 기술 |
+| :--- | :--- |
+| **Frontend** | React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4, Motion, Recharts, Lucide React |
+| **Client Vision & Barcode** | OpenCV.js, TensorFlow.js / MobileNet, HTML5 Canvas, `BarcodeDetector` Web API, WebRTC MediaStream |
+| **Audio & Export** | Web Audio API Sound Synthesizer, Standalone HTML Exporter, CSV/JSON Export |
+| **Backend & AI** | Node.js, Express 4, `@google/genai` (`gemini-3.5-flash`), dotenv, tsx, esbuild |
+| **Deployment & CI/CD** | GitHub Actions, GitHub Pages, Google Cloud Run |
+
+---
+
+## 📁 프로젝트 구조 (Project Structure)
+
+```text
+AOI-Vision-Inspection/
+├── server.ts                          # Express 서버 (Gemini VLM /api/inspect & /api/dev-bridge/*, Vite 통합)
+├── TEST_SCENARIO.md                   # E2E 관통테스트 10단계 시나리오 명세서
+├── test-dataset/
+│   ├── defect-knowledge-seed.json     # 표준 결함 지식 시드 데이터 (10건)
+│   └── inspection-history-seed.json   # 검사 이력 및 파레토 분석 시드 데이터 (20건)
+├── src/
+│   ├── App.tsx                        # 메인 애플리케이션 및 상태 통합
+│   ├── types.ts                       # MasterItem, InspectionHistory, DefectRecord 등 타입 정의
+│   ├── data/
+│   │   └── testDataset.ts             # 골든 마스터 및 SVG 가상 결함 생성기
+│   ├── components/
+│   │   ├── LeftPanel.tsx              # 카메라 제어, 듀얼 줌, 골든 마스터 & ROI 설정
+│   │   ├── CenterPanel.tsx            # 실시간 비전 검사, 감도 프리셋 & 결과 오버레이
+│   │   ├── RightPanel.tsx             # 검사 이력, 트렌드 차트 & 통계 패널
+│   │   ├── DefectParetoModal.tsx      # 파레토(80/20) 복합 결함 분석 대시보드
+│   │   ├── DefectFeedbackModal.tsx    # 실시간 결함 스냅샷 피드백 등록 모달
+│   │   ├── DefectKnowledgeBaseModal.tsx # 불량 지식베이스 관리 & 1-클릭 테스트 데이터 로더
+│   │   ├── SmartphoneBridgeModal.tsx  # 스마트폰 무선 비전 브리지 연결 모달
+│   │   ├── SimilarityTrendChart.tsx   # 유사도 추이 실시간 차트
+│   │   ├── HistoryLogItem.tsx         # 검사 이력 항목 및 결함 툴팁
+│   │   ├── MobileDevNode.tsx          # 모바일 무선 노드 카메라/바코드 송신 화면
+│   │   └── Modals.tsx                 # 마스터 저장 등 공통 모달
+│   └── utils/
+│       ├── audioAlert.ts              # Web Audio API 0ms OK/NG 사운드 합성기
+│       ├── barcodeScanner.ts          # BarcodeDetector Web API 스캐너
+│       ├── defectLearner.ts           # Active Learning Few-Shot 프롬프트 빌더
+│       ├── qrCode.ts                  # QR 코드 생성 유틸리티
+│       └── standaloneExporter.ts      # 단독 실행형 HTML 내보내기 유틸리티
+├── package.json
+└── vite.config.ts
+```
+
+---
+
+## 🚀 시작하기 (로컬 개발 및 실행)
+
+### 1. 설치 및 환경 변수 설정
+
+```bash
+git clone https://github.com/greeme99/AOI-Vision-Inspection.git
+cd AOI-Vision-Inspection
+npm install
+```
+
+`.env.example`을 참고하여 `.env` 파일을 생성합니다.
+
+```env
+GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+APP_URL="http://localhost:3000"
+```
+
+### 2. 실행 및 빌드 스크립트
+
+| 명령어 | 설명 |
+| :--- | :--- |
+| `npm run dev` | Express + Vite 미들웨어 개발 서버 실행 (`http://localhost:3000`) |
+| `npm run build` | 프론트엔드(`vite build`) 및 백엔드(`dist/server.cjs`) 프로덕션 빌드 |
+| `npm start` | 프로덕션 서버 실행 (`node dist/server.cjs`) |
+| `npm run lint` | TypeScript 타입 검사 (`tsc --noEmit`) |
+
+### 3. 주요 API 엔드포인트 (`server.ts`)
+
+| 메서드 & 경로 | 설명 |
+| :--- | :--- |
+| `POST /api/inspect` | Base64 캡처 이미지를 `gemini-3.5-flash` VLM으로 검사하여 JSON 판정 결과(`OK`/`NG`, `reason`, `confidence`, `defects`) 반환 |
+| `GET /api/dev-bridge/session` | 스마트폰 무선 브리지 세션 생성 및 상태 조회 |
+| `POST /api/dev-bridge/push` | 모바일 노드에서 서버로 카메라 프레임 및 인식 바코드 전송 |
+| `GET /api/dev-bridge/pull` | PC 검사 화면에서 최신 모바일 프레임 및 바코드 수신 |
+| `POST /api/dev-bridge/clear-barcode` | 소비 완료된 바코드 상태 초기화 |
 
 ---
 
