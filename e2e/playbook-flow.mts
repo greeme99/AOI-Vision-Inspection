@@ -167,6 +167,9 @@ for (const s of allScenarios()) {
   await page.reload();
   await waitReady();
   check("재시작", "프리셋 이름 복원", String(await page.getByText("정밀 검사 모드").first().isVisible()), "true");
+  // 이름만 복원되고 값은 이전 프리셋 값으로 남던 문제(운영 화면에서 발견) 재발 방지
+  check("재시작", "프리셋 값 복원(매치 패스 컷오프)", await page.getByRole("spinbutton").first().inputValue(), "97");
+  check("재시작", "프리셋 값 복원(AbsDiff Threshold)", String(JSON.parse((await page.evaluate(() => localStorage.getItem("VLM_AOI_SETTINGS_V2"))) || "{}").binaryThreshold), "35");
   const n = (await history()).length;
   await page.getByRole("button", { name: "골든 마스터 (기준 양품)" }).click();
   await page.getByRole("button", { name: /검사 개시/ }).click();
