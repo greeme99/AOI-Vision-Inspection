@@ -35,6 +35,8 @@ interface LeftPanelProps {
   isUsingPhoneStream: boolean;
   setIsUsingPhoneStream: (val: boolean) => void;
   demoPanel?: React.ReactNode;
+  /** 사이드 서랍에 나눠 담을 구역: 입력 소스 / 기준 마스터 */
+  part: "input" | "master";
 }
 
 export const LeftPanel: React.FC<LeftPanelProps> = ({
@@ -70,9 +72,11 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   isUsingPhoneStream,
   setIsUsingPhoneStream,
   demoPanel,
+  part,
 }) => {
   return (
-    <div className={`w-full lg:w-[340px] p-4 flex flex-col gap-5 lg:overflow-y-auto overflow-x-hidden shrink-0 transition-all ${t.panelBg}`}>
+    <div className="w-full p-4 flex flex-col gap-5 overflow-x-hidden">
+      {part === "input" && (<>
       {/* 카메라 없이 검사 흐름을 돌리는 데모 샘플 입력 */}
       {demoPanel}
 
@@ -242,7 +246,9 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           </div>
         </div>
       </div>
+      </>)}
 
+      {part === "master" && (<>
       {/* 기준 양품 레지스트리 */}
       <div id="pb-master" className="space-y-3 pt-3 border-t border-dashed scroll-mt-4" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
         <div className="flex justify-between items-center">
@@ -288,7 +294,9 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           </div>
         )}
       </div>
+      </>)}
 
+      {part === "input" && (<>
       {/* 바코드 연동 리더 */}
       <div className={`space-y-3 pt-3 p-2.5 rounded-xl border transition-all ${
         theme === 'light' ? 'bg-slate-50 border border-emerald-500/20' : 'bg-[#0d1612]/30 border border-emerald-500/10'
@@ -332,9 +340,11 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           </div>
         )}
       </div>
+      </>)}
 
+      {part === "master" && (<>
       {/* 오프라인 저장소 및 VLM 키 활성화 */}
-      <div className="space-y-3 pt-3 border-t border-dashed mt-auto" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
+      <div className="space-y-3 pt-3 border-t border-dashed" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
         <h3 className={`text-xs font-bold tracking-wider flex items-center justify-between ${t.subtext}`}>
           <span>OK 캡처본 자동 백업 저장소</span>
           <button onClick={selectLocalSaveFolder} className="text-[#3b82f6] hover:underline hover:text-blue-400 text-[10px]">설정</button>
@@ -346,6 +356,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           📁 {saveFolderName || "미선택 (OK 진단 시 브라우저 기본 다운로드 활용)"}
         </div>
       </div>
+      </>)}
     </div>
   );
 };

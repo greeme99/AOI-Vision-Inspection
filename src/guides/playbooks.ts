@@ -5,14 +5,14 @@
 
 /** 화면 경로 한 칸. 누르면 플레이북을 닫고 해당 화면 요소를 연다 */
 export type PlaybookTarget =
-  | "demo-panel" // 왼쪽 › 데모 샘플 보드
-  | "master" // 왼쪽 › 기준 양품(Master Image)
-  | "preset" // 가운데 › 검사 감도 튜닝 프리셋
-  | "verdict" // 오른쪽 › 인스펙션 계기판·검사 개시
+  | "demo-panel" // 사이드바 › 입력 소스 서랍 › 데모 샘플 보드
+  | "master" // 사이드바 › 기준 마스터 서랍
+  | "preset" // 사이드바 › 감도·ROI 레시피 서랍
+  | "verdict" // 오른쪽 › 인스펙션 계기판 (검사 개시는 캔버스 위 툴바)
   | "vlm" // 오른쪽 › Gemini VLM 이중 검사
   | "log" // 오른쪽 › 실시간 로그
-  | "knowledge" // 상단 › 불량유형 DB
-  | "pareto"; // 상단 › 파레토 분석
+  | "knowledge" // 사이드바 › 불량 DB·학습
+  | "pareto"; // 사이드바 › 파레토 분석
 
 export interface PlaybookPathItem {
   label: string;
@@ -244,7 +244,7 @@ export const PLAYBOOKS: Playbook[] = [
             steps: [
               "데모 열기를 누르면 데이터셋을 불러오고 불량유형 DB를 엽니다.",
               "AI 불량 지식 학습 (Active Learning)을 누릅니다.",
-              "AI VLM 학습 반영 상태와 오른쪽 인코더 프롬프트에 추가된 학습 규칙을 봅니다.",
+              "AI VLM 학습 반영 상태와 Gemini VLM 인코더 프롬프트에 추가된 학습 규칙을 봅니다.",
             ],
             figures: { learnedBefore: "5 / 10 (50%)", learnedAfter: "10 / 10 (100%)", topTypes: "5", examples: "4" },
             result: "학습 반영 상태가 5/10(50%)에서 10/10(100%)이 되고, 프롬프트에 빈출 유형 상위 5개와 현장 사례 4건이 규칙으로 들어갑니다.",

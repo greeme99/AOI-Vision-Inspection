@@ -31,9 +31,17 @@ const latest = () =>
     return { history: cfg.historyList || [], stats: cfg.stats };
   });
 
+// 사이드바 항목으로 서랍을 연다(이미 열려 있으면 그대로)
+const openDrawer = async (name) => {
+  const btn = page.getByRole("button", { name, exact: true });
+  if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();
+};
+
 // 1) 골든 마스터 → 마스터 등록
+await openDrawer("입력 소스");
 await page.click('[data-sample="golden"]');
 await page.waitForTimeout(800);
+await openDrawer("기준 마스터");
 await page.getByRole("button", { name: /현재 화면을 마스터로 등록/ }).click();
 await page.getByRole("button", { name: "확정 등록" }).click();
 await page.waitForTimeout(500);
@@ -54,7 +62,10 @@ const DEFECT_TYPE = {
 
 async function judge(sampleId, preset, select = true, knownBefore) {
   const before = knownBefore ?? (await latest()).history.length;
-  if (select) await page.click(`[data-sample="${sampleId}"]`);
+  if (select) {
+    await openDrawer("입력 소스");
+    await page.click(`[data-sample="${sampleId}"]`);
+  }
   const okBtn = page.getByRole("button", { name: "다음 제품 검사 개시" });
   const ngBtn = page.getByRole("button", { name: /불량 DB 백업/ });
   await page.waitForFunction(
@@ -86,9 +97,11 @@ for (const id of ["ok-light", "def-bridge", "def-missing", "def-tilt", "def-scra
 // 운영 모드(검사 중)에는 감도 프리셋이 잠긴다 → 검사를 멈추고 바꾼 뒤 다시 시작한다
 const stopBtn = page.getByRole("button", { name: "검사 임시 중지" });
 if (!(await stopBtn.isVisible())) throw new Error("판정 뒤 검사가 계속 진행 중이 아닙니다");
+await openDrawer("감도·ROI 레시피"); // 접근성 트리에서 찾으려면 서랍이 열려 있어야 한다
 if (!(await page.getByRole("button", { name: "정밀 검사" }).isDisabled())) throw new Error("검사 중인데 프리셋 버튼이 잠기지 않았습니다");
 async function changePreset(name) {
   if (await stopBtn.isVisible()) await stopBtn.click();
+  await openDrawer("감도·ROI 레시피");
   await page.getByRole("button", { name, exact: true }).click();
   await page.getByRole("button", { name: /검사 개시/ }).click();
 }

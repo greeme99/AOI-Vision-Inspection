@@ -25,6 +25,8 @@ interface CenterPanelProps {
   vlmEnabled: boolean;
   /** 검사 중(운영 모드)에는 감도·ROI 설정을 잠근다 */
   settingsLocked: boolean;
+  /** view: ROI 도구 + 영상 캔버스, recipe: 감도 프리셋·이진화·컷오프 (사이드 서랍) */
+  section: "view" | "recipe";
 }
 
 export const CenterPanel: React.FC<CenterPanelProps> = ({
@@ -49,68 +51,13 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
   deepLearningEnabled,
   vlmEnabled,
   settingsLocked,
+  section,
 }) => {
-  return (
-    <div className={`flex-1 min-h-[70vh] lg:min-h-0 p-5 flex flex-col justify-between overflow-hidden transition-all ${t.screenBg}`}>
-      <div className={`flex items-center justify-between shrink-0 mb-3 rounded-xl px-4 py-2 text-xs transition-all ${t.cardBg}`}>
-        <div className="flex items-center gap-3">
-          <span className={`font-semibold ${t.textTitle}`}>인터랙션 ROI 조율 및 측정 격자선:</span>
-          <div className="flex gap-2">
-            <button 
-              onClick={() => setDrawingMode(drawingMode === "rect" ? "none" : "rect")}
-              disabled={settingsLocked}
-              className={`px-3 py-1 rounded text-[11px] font-medium border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                drawingMode === "rect" ? "bg-blue-600 border-blue-500 text-white shadow-sm" : t.btnGray
-              }`}
-            >
-              사각형 그리기
-            </button>
-            <button 
-              onClick={() => setDrawingMode(drawingMode === "auto" ? "none" : "auto")}
-              disabled={settingsLocked}
-              className={`px-3 py-1 rounded text-[11px] font-medium border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                drawingMode === "auto" ? "bg-purple-600 border-purple-500 text-white shadow-sm" : t.btnGray
-              }`}
-            >
-              자석 윤곽선 그리기
-            </button>
-          </div>
-        </div>
-
-        <label className={`flex items-center gap-1.5 cursor-pointer select-none ${t.subtext}`}>
-          <input 
-            type="checkbox" 
-            checked={showGrid} 
-            onChange={(e) => setShowGrid(e.target.checked)} 
-            className="rounded bg-[#141421] border-[#212133] text-blue-500 focus:ring-0" 
-          />
-          격자선 오버레이
-        </label>
-      </div>
-
-      {/* 비디오 뷰포트 정렬 */}
-      <div className={`flex-1 flex items-center justify-center relative rounded-2xl border overflow-hidden group transition-all ${
-        theme === 'light' ? 'bg-[#e2e8f0] border-slate-300' : 'bg-[#020204] border-[#1b1b2a]'
-      }`}>
-        <video ref={videoRef} className="hidden" />
-        <canvas 
-          ref={outputCanvasRef} 
-          onMouseDown={handleRoiMouseDown}
-          onMouseMove={handleRoiMouseMove}
-          onMouseUp={handleRoiMouseUp}
-          className="max-h-full max-w-full object-contain cursor-crosshair scale-x-1" 
-        />
-        
-        {/* 드로잉 활성화 안내 배너 */}
-        {drawingMode !== "none" && (
-          <div className="absolute top-4 left-4 bg-yellow-500 text-slate-900 text-xs font-bold px-3 py-1.5 rounded-lg shadow-lg animate-bounce">
-            💡 영상 영역 위를 드래그하여 검사 영역(ROI)을 지정해 주십시오.
-          </div>
-        )}
-      </div>
-
+  if (section === "recipe") {
+    return (
+      <div className="p-4">
       {/* 중앙 하단 세부 전처리 및 감도 프리셋 튜닝 패널 */}
-      <div id="pb-preset" className={`mt-4 shrink-0 border rounded-2xl p-3.5 space-y-3 transition-all ${t.cardBg}`} style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
+      <div id="pb-preset" className={`border rounded-2xl p-3.5 space-y-3 transition-all ${t.cardBg}`} style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
         
         {/* 1. 검사 감도 튜닝 프리셋 헤더 및 버튼 그룹 */}
         <div className="flex items-center justify-between pb-2.5 border-b" style={{ borderColor: theme === "light" ? "#e2e8f0" : "#202032" }}>
@@ -187,7 +134,7 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
         )}
 
         {/* 2. 전처리 캔버스 및 미세 파라미터 제어 */}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="flex flex-col gap-0.5 pr-3 border-r shrink-0" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212135" }}>
             <span className={`text-[11px] font-bold ${t.accentLabel}`}>AbsDiff 픽셀 디팩트</span>
             <span className={`text-[9px] ${t.subtext}`}>실시간 이진화 마스크</span>
@@ -245,7 +192,68 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
         </div>
 
       </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`flex-1 min-h-[70vh] lg:min-h-0 p-4 flex flex-col overflow-hidden transition-all ${t.screenBg}`}>
+      <div className={`flex items-center justify-between shrink-0 mb-3 rounded-xl px-4 py-2 text-xs transition-all ${t.cardBg}`}>
+        <div className="flex items-center gap-3">
+          <span className={`font-semibold ${t.textTitle}`}>인터랙션 ROI 조율 및 측정 격자선:</span>
+          <div className="flex gap-2">
+            <button 
+              onClick={() => setDrawingMode(drawingMode === "rect" ? "none" : "rect")}
+              disabled={settingsLocked}
+              className={`px-3 py-1 rounded text-[11px] font-medium border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                drawingMode === "rect" ? "bg-blue-600 border-blue-500 text-white shadow-sm" : t.btnGray
+              }`}
+            >
+              사각형 그리기
+            </button>
+            <button 
+              onClick={() => setDrawingMode(drawingMode === "auto" ? "none" : "auto")}
+              disabled={settingsLocked}
+              className={`px-3 py-1 rounded text-[11px] font-medium border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                drawingMode === "auto" ? "bg-purple-600 border-purple-500 text-white shadow-sm" : t.btnGray
+              }`}
+            >
+              자석 윤곽선 그리기
+            </button>
+          </div>
+        </div>
+
+        <label className={`flex items-center gap-1.5 cursor-pointer select-none ${t.subtext}`}>
+          <input 
+            type="checkbox" 
+            checked={showGrid} 
+            onChange={(e) => setShowGrid(e.target.checked)} 
+            className="rounded bg-[#141421] border-[#212133] text-blue-500 focus:ring-0" 
+          />
+          격자선 오버레이
+        </label>
+      </div>
+
+      {/* 비디오 뷰포트 정렬 */}
+      <div className={`flex-1 flex items-center justify-center relative rounded-2xl border overflow-hidden group transition-all ${
+        theme === 'light' ? 'bg-[#e2e8f0] border-slate-300' : 'bg-[#020204] border-[#1b1b2a]'
+      }`}>
+        <video ref={videoRef} className="hidden" />
+        <canvas 
+          ref={outputCanvasRef} 
+          onMouseDown={handleRoiMouseDown}
+          onMouseMove={handleRoiMouseMove}
+          onMouseUp={handleRoiMouseUp}
+          className="max-h-full max-w-full object-contain cursor-crosshair scale-x-1" 
+        />
+        
+        {/* 드로잉 활성화 안내 배너 */}
+        {drawingMode !== "none" && (
+          <div className="absolute top-4 left-4 bg-yellow-500 text-slate-900 text-xs font-bold px-3 py-1.5 rounded-lg shadow-lg animate-bounce">
+            💡 영상 영역 위를 드래그하여 검사 영역(ROI)을 지정해 주십시오.
+          </div>
+        )}
+      </div>
     </div>
   );
 };
-

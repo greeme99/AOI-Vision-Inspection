@@ -1,5 +1,5 @@
 import React from "react";
-import { Cpu, Key, FileSpreadsheet, Download, Square, Play } from "lucide-react";
+import { Cpu, Key, FileSpreadsheet, Download } from "lucide-react";
 import { InspectionHistory, ThemeStyles } from "../types";
 import { SimilarityTrendChart } from "./SimilarityTrendChart";
 import { HistoryLogItem } from "./HistoryLogItem";
@@ -25,7 +25,6 @@ interface RightPanelProps {
   defectCount: number;
   stats: { total: number; ok: number; ng: number };
   passThreshold: number;
-  toggleInspectionState: () => void;
   historyList: InspectionHistory[];
   triggerExportExcel: () => void;
 }
@@ -50,7 +49,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   defectCount,
   stats,
   passThreshold,
-  toggleInspectionState,
   historyList,
   triggerExportExcel,
 }) => {
@@ -198,17 +196,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         theme={theme}
         t={t}
       />
-
-      {/* 인스펙션 제어 스위치 */}
-      <button 
-        onClick={toggleInspectionState}
-        className={`w-full py-3.5 font-bold rounded-2xl flex items-center justify-center gap-2 cursor-pointer transition shadow-lg ${
-          isInspecting ? "bg-amber-600 hover:bg-amber-700 text-white" : "bg-emerald-500 hover:bg-emerald-600 text-slate-900"
-        }`}
-      >
-        {isInspecting ? <Square className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-        {isInspecting ? "검사 임시 중지" : "검사 개시 (연속 감지)"}
-      </button>
 
       {/* 역사적 기록 로그 보드 */}
       <div id="pb-log" className={`flex-1 min-h-[140px] flex flex-col border rounded-2xl overflow-hidden transition-all ${t.logBg}`} style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
