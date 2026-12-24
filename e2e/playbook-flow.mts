@@ -186,6 +186,7 @@ for (const s of allScenarios()) {
   await page.getByRole("button", { name: /검사 개시/ }).click();
   // 3단계: 검사 중(운영 모드)에는 감도·ROI 잠금, 헤더에 모드 표시
   check("운영모드", "헤더 모드 표시", (await page.getByTestId("run-mode").innerText()).trim(), "운영 중 · 설정 잠김");
+  await openDrawer("감도·ROI 레시피");
   check("운영모드", "프리셋 잠김", String(await page.getByRole("button", { name: "고속 검사" }).isDisabled()), "true");
   check("운영모드", "ROI 그리기 잠김", String(await page.getByRole("button", { name: "사각형 그리기" }).isDisabled()), "true");
   const judged = await page
