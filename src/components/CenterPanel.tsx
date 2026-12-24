@@ -48,7 +48,7 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
   vlmEnabled,
 }) => {
   return (
-    <div className={`flex-1 p-5 flex flex-col justify-between overflow-hidden transition-all ${t.screenBg}`}>
+    <div className={`flex-1 min-h-[70vh] lg:min-h-0 p-5 flex flex-col justify-between overflow-hidden transition-all ${t.screenBg}`}>
       <div className={`flex items-center justify-between shrink-0 mb-3 rounded-xl px-4 py-2 text-xs transition-all ${t.cardBg}`}>
         <div className="flex items-center gap-3">
           <span className={`font-semibold ${t.textTitle}`}>인터랙션 ROI 조율 및 측정 격자선:</span>

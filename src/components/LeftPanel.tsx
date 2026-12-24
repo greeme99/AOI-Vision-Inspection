@@ -72,7 +72,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   demoPanel,
 }) => {
   return (
-    <div className={`w-[340px] p-4 flex flex-col gap-5 overflow-y-auto overflow-x-hidden shrink-0 transition-all ${t.panelBg}`}>
+    <div className={`w-full lg:w-[340px] p-4 flex flex-col gap-5 lg:overflow-y-auto overflow-x-hidden shrink-0 transition-all ${t.panelBg}`}>
       {/* 카메라 없이 검사 흐름을 돌리는 데모 샘플 입력 */}
       {demoPanel}
 
