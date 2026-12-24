@@ -13,3 +13,21 @@ const PRESETS: PresetName[] = ["precision", "standard", "speed", "custom"];
 export function restorePreset(saved: unknown): PresetName | null {
   return typeof saved === "string" && (PRESETS as string[]).includes(saved) ? (saved as PresetName) : null;
 }
+
+export type PresetValues = {
+  binaryThreshold: number;
+  passThreshold: number;
+  deepLearningEnabled: boolean;
+  dlPassThreshold: number;
+  vlmEnabled: boolean;
+};
+
+/** 프리셋별 값. 프리셋을 누르면 이름과 함께 이 값을 바로 저장해야 새로고침 뒤 이름과 값이 어긋나지 않는다 */
+export const PRESET_VALUES: Record<Exclude<PresetName, "custom">, PresetValues> = {
+  // 정밀 모드: 미세 결함/크랙/스크래치 탐지, 높은 유사도 기준, 딥러닝/VLM 풀가동
+  precision: { binaryThreshold: 35, passThreshold: 97, deepLearningEnabled: true, dlPassThreshold: 92, vlmEnabled: true },
+  // 일반 모드: 균형 잡힌 속도와 신뢰성
+  standard: { binaryThreshold: 50, passThreshold: 95, deepLearningEnabled: false, dlPassThreshold: 90, vlmEnabled: true },
+  // 고속 모드: 대량 고속 생산라인, 노이즈 필터링 완화, 딜레이 없는 초고속 실시간 OpenCV
+  speed: { binaryThreshold: 65, passThreshold: 90, deepLearningEnabled: false, dlPassThreshold: 85, vlmEnabled: false },
+};

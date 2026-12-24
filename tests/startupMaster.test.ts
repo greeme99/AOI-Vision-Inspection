@@ -17,3 +17,12 @@ test("프리셋 이름은 아는 값만 복원", () => {
   assert.equal(restorePreset("turbo"), null);
   assert.equal(restorePreset(undefined), null);
 });
+
+test("프리셋 값: 화면 안내(민감 35·표준 50·둔감 65)와 같고, 정밀일수록 엄격", async () => {
+  const { PRESET_VALUES } = await import("../src/utils/startupMaster.ts");
+  assert.equal(PRESET_VALUES.precision.binaryThreshold, 35);
+  assert.equal(PRESET_VALUES.standard.binaryThreshold, 50);
+  assert.equal(PRESET_VALUES.speed.binaryThreshold, 65);
+  assert.ok(PRESET_VALUES.precision.passThreshold > PRESET_VALUES.standard.passThreshold);
+  assert.ok(PRESET_VALUES.standard.passThreshold > PRESET_VALUES.speed.passThreshold);
+});

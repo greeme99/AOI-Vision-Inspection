@@ -8,7 +8,7 @@ import { buildEnhancedVlmPrompt, markAllLearned } from "./utils/defectLearner";
 import { playOkSound, playNgSound, setSoundEnabled } from "./utils/audioAlert";
 import { SCENARIO_DEFECT_KNOWLEDGE_SEED, SCENARIO_INSPECTION_HISTORY_SEED } from "./data/testDataset";
 import { applyFalsePositiveOverride, statsFromHistory } from "./utils/inspectionStats";
-import { pickStartupMaster, restorePreset } from "./utils/startupMaster";
+import { pickStartupMaster, restorePreset, PRESET_VALUES } from "./utils/startupMaster";
 import { cvVerdict, resolveVerdict, type VlmOutcome } from "./utils/verdict";
 import { demoSampleById } from "./demo/demoSamples";
 import { DemoSamplePanel } from "./components/DemoSamplePanel";
@@ -88,30 +88,15 @@ export default function App() {
   const [dlPassThreshold, setDlPassThreshold] = useState<number>(90);
 
   const applyPreset = (preset: "precision" | "standard" | "speed") => {
+    const v = PRESET_VALUES[preset];
     setCurrentPreset(preset);
-    saveSettingsPatch({ preset });
-    if (preset === "precision") {
-      // 정밀 모드: 미세 결함/크랙/스크래치 탐지, 높은 유사도 기준, 딥러닝/VLM 풀가동
-      setBinaryThreshold(35);
-      setPassThreshold(97);
-      setDeepLearningEnabled(true);
-      setDlPassThreshold(92);
-      setVlmEnabled(true);
-    } else if (preset === "standard") {
-      // 일반 모드: 균형 잡힌 속도와 신뢰성
-      setBinaryThreshold(50);
-      setPassThreshold(95);
-      setDeepLearningEnabled(false);
-      setDlPassThreshold(90);
-      setVlmEnabled(true);
-    } else if (preset === "speed") {
-      // 고속 모드: 대량 고속 생산라인, 노이즈 필터링 완화, 딜레이 없는 초고속 실시간 OpenCV
-      setBinaryThreshold(65);
-      setPassThreshold(90);
-      setDeepLearningEnabled(false);
-      setDlPassThreshold(85);
-      setVlmEnabled(false);
-    }
+    setBinaryThreshold(v.binaryThreshold);
+    setPassThreshold(v.passThreshold);
+    setDeepLearningEnabled(v.deepLearningEnabled);
+    setDlPassThreshold(v.dlPassThreshold);
+    setVlmEnabled(v.vlmEnabled);
+    // 이름만 저장하면 새로고침 뒤 이름은 바뀌고 값은 이전 값으로 돌아간다. 값도 함께 저장한다
+    saveSettingsPatch({ preset, ...v });
   };
 
   const handleManualBinaryThresholdChange = (val: number) => {
