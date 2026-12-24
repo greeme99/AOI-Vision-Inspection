@@ -22,6 +22,9 @@ const history = () =>
   page.evaluate(() => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []) as any[]);
 const openDemo = async (id: string) => {
   await page.getByRole("button", { name: "플레이북", exact: true }).click();
+  // 사례가 든 플레이북 탭을 먼저 고른다(PB2-01 → Playbook-02)
+  const code = `Playbook-${id.slice(2, id.indexOf("-")).padStart(2, "0")}`;
+  await page.getByRole("tab", { name: new RegExp(`^${code} `) }).click();
   await page.locator(`[data-scenario="${id}"]`).getByRole("button", { name: /데모 열기/ }).click();
 };
 
