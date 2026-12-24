@@ -10,7 +10,7 @@ import { applyFalsePositiveOverride, statsFromHistory } from "./utils/inspection
 import { pickStartupMaster, restorePreset, PRESET_VALUES } from "./utils/startupMaster";
 import { cvVerdict, resolveVerdict, type VlmOutcome } from "./utils/verdict";
 import { demoSampleById } from "./demo/demoSamples";
-import { DemoSamplePanel } from "./components/DemoSamplePanel";
+import { DemoSamplePanel, DemoSampleChips } from "./components/DemoSamplePanel";
 import { PlaybookModal } from "./components/PlaybookModal";
 import type { PlaybookDemo, PlaybookTarget } from "./guides/playbooks";
 import { LeftPanel } from "./components/LeftPanel";
@@ -30,6 +30,7 @@ import { AppHeader } from "./components/AppHeader";
 import { AppSidebar } from "./components/AppSidebar";
 import { SideDrawer } from "./components/SideDrawer";
 import { InspectionToolbar } from "./components/InspectionToolbar";
+import { ViewControls } from "./components/ViewControls";
 import { type DrawerId, type StationTab, DRAWER_TITLE, toggleDrawer, drawerForTarget, tabForTarget, inputShortLabel } from "./utils/layoutNav";
 
 // 글로벌 브라우저 전역 객체 타이핑 선언
@@ -1977,7 +1978,6 @@ export default function App() {
                     theme={theme}
                     t={t}
                     activeSampleId={demoSampleId}
-                    onSelectSample={startDemoSample}
                     onStop={stopDemoSample}
                   />
                 }
@@ -2082,6 +2082,22 @@ export default function App() {
                 vlmEnabled={vlmEnabled}
                 settingsLocked={isInspecting}
                 section="view"
+                dockSamples={<DemoSampleChips theme={theme} activeSampleId={demoSampleId} onSelectSample={startDemoSample} />}
+                dockView={
+                  <ViewControls
+                    theme={theme}
+                    t={t}
+                    isFlipped={isFlipped}
+                    setIsFlipped={setIsFlipped}
+                    cameraAngle={cameraAngle}
+                    setCameraAngle={setCameraAngle}
+                    zoomLevel={zoomLevel}
+                    zoomCapabilities={zoomCapabilities}
+                    handleZoomChange={handleZoomChange}
+                    isCameraActive={isCameraActive}
+                    isUsingPhoneStream={isUsingPhoneStream}
+                  />
+                }
               />
             </div>
 

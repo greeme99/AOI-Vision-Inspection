@@ -223,6 +223,19 @@ for (const s of allScenarios()) {
   check("골격", "서랍 전환(하나만 열림)", `${await page.getByRole("region", { name: "기준 마스터" }).isVisible()}/${await page.getByRole("region", { name: "입력 소스" }).isVisible()}`, "true/false");
   await page.getByRole("button", { name: "기준 마스터 닫기" }).click();
   check("골격", "서랍 닫기", String(await page.getByRole("region", { name: "기준 마스터" }).isVisible()), "false");
+  // UI 재배치 3단계: 서랍을 모두 닫아도 캔버스 아래 도크에서 샘플·ROI·보기를 바로 쓴다
+  await page.getByRole("button", { name: "검사 캔버스", exact: true }).click();
+  const dock = page.getByTestId("canvas-dock");
+  check("도크", "서랍 닫힘", String(await page.getByRole("region", { name: "입력 소스" }).isVisible()), "false");
+  check("도크", "샘플 칩 8종", String(await dock.locator("[data-sample]").count()), "8");
+  check("도크", "샘플 칩 보임", String(await dock.getByRole("button", { name: "골든 마스터 (기준 양품)" }).isVisible()), "true");
+  check("도크", "ROI 도구", String(await dock.getByRole("button", { name: "사각형 그리기" }).isVisible()), "true");
+  check("도크", "보기(격자·반전·회전·줌)", String(
+    (await dock.getByLabel("격자선 오버레이").isVisible()) && (await dock.getByLabel("얼굴 좌우반전").isVisible()) &&
+    (await dock.getByRole("combobox").isVisible()) && (await dock.getByRole("slider", { name: "카메라 줌 비율" }).isVisible()),
+  ), "true");
+  check("도크", "이진화 마스크 미니뷰", String(await page.getByText("이진화 마스크", { exact: true }).isVisible()), "true");
+
   // UI 재배치 2단계: 판정 스테이션 탭(판정 / 추이 / AI 검사)
   const station = page.getByRole("complementary", { name: "판정 스테이션" });
   check("판정 스테이션", "기본 탭", String(await station.getByRole("tab", { name: "판정" }).getAttribute("aria-selected")), "true");
