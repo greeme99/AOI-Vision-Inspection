@@ -193,7 +193,7 @@ for (const s of allScenarios()) {
     const box = await page.getByTestId("engine-status").boundingBox();
     check("헤더", `${width}px 엔진 상태 보임`, String(!!box && box.x + box.width <= width), "true");
   }
-  await page.getByRole("button", { name: "설정" }).click();
+  await page.getByRole("button", { name: "환경 설정", exact: true }).click();
   check("헤더", "설정 메뉴 HTML 추출", String(await page.getByRole("menuitem", { name: /독립형 HTML 추출/ }).isVisible()), "true");
   await page.keyboard.press("Escape");
   await page.mouse.click(5, 300);

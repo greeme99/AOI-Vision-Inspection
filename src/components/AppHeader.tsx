@@ -135,7 +135,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         <div className="relative">
           <button
             onClick={() => setSettingsOpen((v) => !v)}
-            aria-label="설정"
+            aria-label="환경 설정"
             aria-expanded={settingsOpen}
             className={iconBtn}
           >
