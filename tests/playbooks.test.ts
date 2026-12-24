@@ -33,10 +33,11 @@ test("사례 8건, ID가 유일하고 모든 화면 경로가 실제 화면 요�
 
 test("데모 열기가 가리키는 샘플이 있고, 판정 수치가 샘플의 기대 판정과 맞다", () => {
   for (const s of scenarios) {
-    if (s.demo.kind !== "inspect") continue;
-    const sample = DEMO_SAMPLES.find((x) => x.id === s.demo.sampleId);
+    const demo = s.demo;
+    if (demo.kind !== "inspect") continue;
+    const sample = DEMO_SAMPLES.find((x) => x.id === demo.sampleId);
     assert.ok(sample, `${s.id} 샘플`);
-    assert.ok(["precision", "standard", "speed"].includes(s.demo.preset), s.id);
+    assert.ok(["precision", "standard", "speed"].includes(demo.preset), s.id);
   }
   assert.equal(byId("PB1-01").figures.verdict, "OK");
   assert.equal(byId("PB1-02").figures.verdict, "OK");
