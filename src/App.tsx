@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Cpu, Smartphone, Database, BrainCircuit, Sparkles, BarChart3, Volume2, VolumeX } from "lucide-react";
+import { Cpu, Smartphone, Database, BrainCircuit, Sparkles, BarChart3, Volume2, VolumeX, BookOpen } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { MasterItem, InspectionHistory, ThemeStyles, CameraZoomCapabilities, DefectRecord, DefectItem } from "./types";
 import { exportStandaloneHTML } from "./utils/standaloneExporter";
@@ -11,6 +11,8 @@ import { statsFromHistory } from "./utils/inspectionStats";
 import { cvVerdict, resolveVerdict, type VlmOutcome } from "./utils/verdict";
 import { demoSampleById } from "./demo/demoSamples";
 import { DemoSamplePanel } from "./components/DemoSamplePanel";
+import { PlaybookModal } from "./components/PlaybookModal";
+import type { PlaybookDemo, PlaybookTarget } from "./guides/playbooks";
 import { LeftPanel } from "./components/LeftPanel";
 import { CenterPanel } from "./components/CenterPanel";
 import { RightPanel } from "./components/RightPanel";
@@ -172,6 +174,10 @@ export default function App() {
   const [showDefectFeedbackModal, setShowDefectFeedbackModal] = useState(false);
   const [showDefectKnowledgeBaseModal, setShowDefectKnowledgeBaseModal] = useState(false);
   const [showParetoModal, setShowParetoModal] = useState(false);
+  // 현장 적용 플레이북(주소 끝이 #playbook이면 바로 연다)
+  const [showPlaybook, setShowPlaybook] = useState<boolean>(
+    () => typeof window !== "undefined" && window.location.hash === "#playbook"
+  );
   const [isSoundAlertEnabled, setIsSoundAlertEnabled] = useState(true);
   const [defectCandidate, setDefectCandidate] = useState<{
     id: string;
@@ -1514,6 +1520,19 @@ export default function App() {
     } else {
       cropCanvas.getContext("2d")!.drawImage(outputCanvasRef.current!, rx, ry, rw, rh, 0, 0, rw, rh);
     }
+    registerMasterFromCrop(newMasterName, cropCanvas, { ...roiRef.current }, roiModeRef.current, [...roiContoursRef.current]);
+    setShowSaveMasterModal(false);
+    alert(`정상 기준품 [${newMasterName}]이 비전 대시보드에 편입되었습니다.`);
+  };
+
+  /** 잘라 낸 ROI 화면으로 기준 양품을 등록하고 선택한다(직접 등록·플레이북 데모 공용) */
+  const registerMasterFromCrop = (
+    name: string,
+    cropCanvas: HTMLCanvasElement,
+    savedRoi: MasterItem["savedRoi"],
+    roiMode: MasterItem["roiMode"],
+    roiContours: MasterItem["roiContours"]
+  ) => {
     const dataURL = cropCanvas.toDataURL("image/png");
 
     const tempMat = cv.imread(cropCanvas);
@@ -1531,22 +1550,89 @@ export default function App() {
     }
 
     const newRegistryItem: MasterItem = {
-      name: newMasterName,
+      name,
       dataURL: dataURL,
-      savedRoi: { ...roiRef.current },
-      roiMode: roiModeRef.current,
-      roiContours: [...roiContoursRef.current],
+      savedRoi,
+      roiMode,
+      roiContours,
       dlEmbedding: dlEmbedArr
     };
 
-    const nextRegistry = { ...masterList, [newMasterName]: newRegistryItem };
+    const nextRegistry = { ...masterList, [name]: newRegistryItem };
     setMasterList(nextRegistry);
-    setSelectedMasterName(newMasterName);
+    setSelectedMasterName(name);
     persistSettings(nextRegistry);
 
     tempMat.delete();
-    setShowSaveMasterModal(false);
-    alert(`정상 기준품 [${newMasterName}]이 비전 대시보드에 편입되었습니다.`);
+  };
+
+  // --- 10-1. 플레이북: 데모 열기 · 화면 경로 이동 ---
+  const DEMO_MASTER_NAME = "DEMO-GOLDEN-REV2.4";
+  const DEMO_ROI = { x: 64, y: 48, w: 512, h: 384 };
+
+  /** 골든 마스터 그림을 기본 검사 영역으로 잘라 데모 기준 양품으로 등록한다 */
+  const ensureDemoMaster = () =>
+    new Promise<void>((resolve) => {
+      const golden = demoSampleById("golden");
+      if (!golden) return resolve();
+      const img = new Image();
+      img.onload = () => {
+        const crop = document.createElement("canvas");
+        crop.width = DEMO_ROI.w;
+        crop.height = DEMO_ROI.h;
+        crop.getContext("2d")!.drawImage(img, DEMO_ROI.x, DEMO_ROI.y, DEMO_ROI.w, DEMO_ROI.h, 0, 0, DEMO_ROI.w, DEMO_ROI.h);
+        roiRef.current = { ...DEMO_ROI };
+        setRoiState({ ...DEMO_ROI });
+        roiModeRef.current = "rect";
+        roiContoursRef.current = [];
+        registerMasterFromCrop(DEMO_MASTER_NAME, crop, { ...DEMO_ROI }, "rect", []);
+        resolve();
+      };
+      img.src = golden.svg;
+    });
+
+  const runPlaybookDemo = async (demo: PlaybookDemo) => {
+    if (demo.kind === "dataset") {
+      const userRecords = defectList.filter((d) => !d.id.startsWith("defect-seed-")).length;
+      if (userRecords > 0 && !confirm(`지금 불량유형 DB(${defectList.length}건)가 시나리오 데이터셋 10건으로 바뀝니다. 계속할까요?`)) return;
+      setShowPlaybook(false);
+      handleLoadScenarioSeed();
+      if (demo.open === "pareto") setShowParetoModal(true);
+      else setShowDefectKnowledgeBaseModal(true);
+      return;
+    }
+    setShowPlaybook(false);
+    applyPreset(demo.preset);
+    await ensureDemoMaster();
+    isFrozenRef.current = false;
+    stableFramesRef.current = 0;
+    continuousOkFramesRef.current = 0;
+    setContinuousOkFrames(0);
+    setIsInspecting(true);
+    startDemoSample(demo.sampleId);
+  };
+
+  const PLAYBOOK_ANCHORS: Record<PlaybookTarget, string> = {
+    "demo-panel": "pb-demo",
+    master: "pb-master",
+    preset: "pb-preset",
+    verdict: "pb-verdict",
+    vlm: "pb-vlm",
+    log: "pb-log",
+    knowledge: "",
+    pareto: "",
+  };
+
+  /** 화면 경로 단계: 플레이북을 닫고 그 화면 요소로 이동해 잠깐 강조한다 */
+  const openPlaybookTarget = (target: PlaybookTarget) => {
+    setShowPlaybook(false);
+    if (target === "pareto") return setShowParetoModal(true);
+    if (target === "knowledge") return setShowDefectKnowledgeBaseModal(true);
+    const el = document.getElementById(PLAYBOOK_ANCHORS[target]);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("ring-2", "ring-blue-500");
+    setTimeout(() => el.classList.remove("ring-2", "ring-blue-500"), 2000);
   };
 
   const deleteMasterItem = (key: string) => {
@@ -1774,6 +1860,18 @@ export default function App() {
         </div>
 
         <div className={`flex items-center gap-4 text-xs font-mono whitespace-nowrap min-w-0 overflow-x-auto transition-all ${t.subtext}`}>
+          {/* 현장 적용 플레이북 */}
+          <button
+            onClick={() => setShowPlaybook(true)}
+            className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition shadow-sm cursor-pointer border ${
+              theme === "light"
+                ? "bg-blue-50 border-blue-300 text-blue-900 hover:bg-blue-100"
+                : "bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/20"
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span className="font-sans">플레이북</span>
+          </button>
           {/* 1순위: 결함 유형별 파레토 분석 대시보드 버튼 */}
           <button
             onClick={() => setShowParetoModal(true)}
@@ -2041,6 +2139,13 @@ export default function App() {
         t={t}
       />
 
+      <PlaybookModal
+        isOpen={showPlaybook}
+        onClose={() => setShowPlaybook(false)}
+        theme={theme}
+        onOpenTarget={openPlaybookTarget}
+        onOpenDemo={runPlaybookDemo}
+      />
       <DefectParetoModal
         isOpen={showParetoModal}
         onClose={() => setShowParetoModal(false)}

@@ -57,7 +57,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     <div className={`w-[420px] p-4 flex flex-col gap-4 overflow-y-auto shrink-0 transition-all ${t.panelBg}`} style={{ borderLeftWidth: "1px", borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
       
       {/* LED 계기판 */}
-      <div className="space-y-2">
+      <div id="pb-verdict" className="space-y-2">
         <h3 className={`text-xs font-bold tracking-wider uppercase ${t.subtext}`}>인스펙션 계기판</h3>
         
         <div className="grid grid-cols-2 gap-3">
@@ -86,7 +86,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       </div>
 
       {/* VLM AI 인시던트 피아차 */}
-      <div className={`p-3 border rounded-xl space-y-2 relative overflow-hidden transition-all ${
+      <div id="pb-vlm" className={`p-3 border rounded-xl space-y-2 relative overflow-hidden shrink-0 transition-all ${
         theme === 'light' ? 'bg-indigo-50/40 border-indigo-200/50' : 'bg-[#110e1a] border-[#d946ef]/20'
       }`}>
         <div className="absolute right-2 top-2">
@@ -208,7 +208,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       </button>
 
       {/* 역사적 기록 로그 보드 */}
-      <div className={`flex-1 min-h-[140px] flex flex-col border rounded-2xl overflow-hidden transition-all ${t.logBg}`} style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
+      <div id="pb-log" className={`flex-1 min-h-[140px] flex flex-col border rounded-2xl overflow-hidden transition-all ${t.logBg}`} style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
         <div className={`py-2 px-3.5 border-b flex justify-between items-center shrink-0 transition-all ${
           theme === 'light' ? 'bg-slate-50 border-slate-200' : 'bg-[#151522] border-[#212130]'
         }`}>

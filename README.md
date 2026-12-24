@@ -57,6 +57,21 @@
 - 10개 핵심 기능(`TC-SYS-01` ~ `TC-INT-10`) 전구간 관통테스트 매트릭스를 제공합니다.
 - 10종의 결함 지식 시드(`test-dataset/defect-knowledge-seed.json`) 및 20건의 검사 이력(`test-dataset/inspection-history-seed.json`)을 포함하며, 지식베이스 모달 내 **[🧪 시나리오 테스트 데이터셋 로드]** 1-클릭 검증 버튼을 지원합니다.
 
+### 8. 🧩 데모 샘플 보드 (카메라 없이 검사 흐름 체험)
+- 왼쪽 패널 **[데모 샘플 보드]**에서 골든 마스터·양품(조명 3% 밝음)·결함 6종(납 브릿지, 부품 미삽, 틀어짐, 스크래치, 크랙, 이물)을 화면에 띄웁니다.
+- 카메라·서버가 없는 GitHub Pages에서도 **마스터 등록 → 검사 → OK/NG 판정 → 불량 피드백 → 파레토**를 끝까지 해 볼 수 있습니다.
+- 판정 규칙: 전체 유사도가 컷오프 이상이고 **국부 결함 영역이 하나도 없을 때만 OK**. VLM 서버를 부를 수 없으면 CV 판정을 유지하고 사유에 "VLM 미연결"을 남깁니다.
+
+### 9. 📘 현장 적용 플레이북 (상단 **[플레이북]**, 주소 `#playbook`)
+- **Playbook-01 「비전 AOI 판정 현장 적용」** 사례 8건: 기준 만들기(골든 마스터·조명 변화), 판정(유사도 99%인데 브릿지, 저대비 크랙과 정밀 프리셋, CV 한계와 VLM, NG 기록), 개선(파레토, AI 학습).
+- 사례 카드 = 현장 질문 → 화면 경로(누르면 해당 화면으로 이동) → **데모 열기**(골든 마스터 자동 등록 → 프리셋 → 샘플 검사) → 결과 → 의미 → 의사결정 → 현장 착안점.
+- 본문 수치는 테스트로 고정합니다: 집계 수치는 `tests/playbooks.test.ts`, CV 유사도·판정은 브라우저 E2E `e2e/playbook-flow.mts`.
+
+### 10. ✅ 자동 검사(CI)와 배포
+- `.github/workflows/ci.yml`: 타입 검사 · 단위 테스트(`npm test`) · 빌드 · 브라우저 E2E(Playwright, 서버 없는 정적 배포와 같은 조건).
+- main에 병합되면 검사를 통과한 빌드를 GitHub Pages(`gh-pages` 브랜치)에 자동 배포합니다.
+- 점검 보고서와 시나리오 북: `docs/E2E_시나리오북.md`, 점검 절차 스킬: `skills/e2e-playbook`.
+
 ---
 
 ## 🛠️ 기술 스택 (Tech Stack)
@@ -134,6 +149,7 @@ APP_URL="http://localhost:3000"
 | `npm run build` | 프론트엔드(`vite build`) 및 백엔드(`dist/server.cjs`) 프로덕션 빌드 |
 | `npm start` | 프로덕션 서버 실행 (`node dist/server.cjs`) |
 | `npm run lint` | TypeScript 타입 검사 (`tsc --noEmit`) |
+| `npm test` | 단위 테스트 (`node --test`, 판정·집계·플레이북 수치) |
 
 ### 3. 주요 API 엔드포인트 (`server.ts`)
 
@@ -149,7 +165,13 @@ APP_URL="http://localhost:3000"
 
 ## 📜 버전 및 배포 이력 (Changelog & Version History)
 
-### 📌 `v1.4.1` — 2026-08-20 (Current Release)
+### 📌 `v1.5.0` — 2026-12-24 (Current Release)
+- **E2E 점검 보완** (`docs/E2E_시나리오북.md`): 국부 결함이 있으면 NG, VLM 미연결 시 CV 판정 유지, 검사 루프 정지 수정, 깨끗한 화면으로 마스터 등록, 통계·파레토·AI 학습 반영률·새로고침 유지·QR 링크 수정, 불량 유형을 PCB 시나리오 이름과 통일, HTML 내보내기에서 API 키 제외.
+- **데모 샘플 보드** 8장으로 카메라 없이 검사 흐름 체험.
+- **현장 적용 플레이북 Playbook-01** 사례 8건, 상단 메뉴 등록.
+- **CI**(타입 검사·단위 테스트·빌드·브라우저 E2E)와 GitHub Pages 자동 배포.
+
+### 📌 `v1.4.1` — 2026-08-20
 - **앱 기능 관통테스트(E2E) 시나리오 명세서 (`TEST_SCENARIO.md`)** 공식 제정.
 - **시나리오 참조 데이터셋 구축**:
   - `test-dataset/defect-knowledge-seed.json` (10건의 표준 결함 레코드)

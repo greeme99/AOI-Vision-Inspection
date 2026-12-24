@@ -54,6 +54,11 @@ jobs:
           npx vite preview --port 4173 --strictPort &
           for i in $(seq 1 60); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
           PLAYWRIGHT_DIR=/tmp/pw node e2e/demo-flow.mjs http://localhost:4173/
+      - name: Playbook E2E (데모 열기 → 본문 수치 비교)
+        run: |
+          npx vite preview --port 4174 --strictPort &
+          for i in $(seq 1 60); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 1; done
+          PLAYWRIGHT_DIR=/tmp/pw node --experimental-strip-types e2e/playbook-flow.mts http://localhost:4174/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
