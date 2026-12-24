@@ -7,7 +7,7 @@ import { detectBarcodeFromElement } from "./utils/barcodeScanner";
 import { buildEnhancedVlmPrompt, markAllLearned } from "./utils/defectLearner";
 import { playOkSound, playNgSound, setSoundEnabled } from "./utils/audioAlert";
 import { SCENARIO_DEFECT_KNOWLEDGE_SEED, SCENARIO_INSPECTION_HISTORY_SEED } from "./data/testDataset";
-import { statsFromHistory } from "./utils/inspectionStats";
+import { applyFalsePositiveOverride, statsFromHistory } from "./utils/inspectionStats";
 import { cvVerdict, resolveVerdict, type VlmOutcome } from "./utils/verdict";
 import { demoSampleById } from "./demo/demoSamples";
 import { DemoSamplePanel } from "./components/DemoSamplePanel";
@@ -228,22 +228,11 @@ export default function App() {
 
   // 작업자 양품 오탐 정정(False Positive Override) 핸들러
   const handleOverrideFalsePositive = (id: string) => {
-    setStats(prev => ({
-      ...prev,
-      ok: prev.ok + 1,
-      ng: Math.max(0, prev.ng - 1),
-    }));
-    setHistoryList(prev =>
-      prev.map(item =>
-        item.id === id
-          ? {
-              ...item,
-              result: "OK",
-              reason: `(작업자 수동 승인) ${item.reason || ""}`,
-            }
-          : item
-      )
-    );
+    // 정정 결과를 저장소에도 남긴다(예전에는 화면에서만 바뀌어 새로고침하면 NG로 돌아갔다)
+    const next = applyFalsePositiveOverride(stats, historyList, id);
+    setStats(next.stats);
+    setHistoryList(next.history);
+    persistSettings(masterList, next.stats, next.history);
     // 판정 홀딩 해제
     setTimeout(() => {
       isFrozenRef.current = false;
@@ -2134,6 +2123,7 @@ export default function App() {
       />
 
       <DefectFeedbackModal
+        key={defectCandidate?.id ?? "none"}
         isOpen={showDefectFeedbackModal}
         onClose={() => setShowDefectFeedbackModal(false)}
         defectCandidate={defectCandidate}

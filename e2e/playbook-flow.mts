@@ -1,7 +1,7 @@
 // 브라우저 E2E: 플레이북의 "데모 열기"를 사례마다 눌러, 화면이 낸 판정·유사도·결함 영역 수가 본문 수치(figures)와 같은지 확인한다.
 // 사용: PLAYWRIGHT_DIR=<playwright 설치 폴더> node --experimental-strip-types e2e/playbook-flow.mts http://localhost:4173/
 import { createRequire } from "node:module";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { allScenarios } from "../src/guides/playbooks.ts";
 
 const require = createRequire(`${process.env.PLAYWRIGHT_DIR || process.cwd()}/`);
@@ -25,6 +25,16 @@ const openDemo = async (id: string) => {
   await page.locator(`[data-scenario="${id}"]`).getByRole("button", { name: /데모 열기/ }).click();
 };
 
+const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}"));
+const defectDb = () => page.evaluate(() => JSON.parse(localStorage.getItem("aoi_defect_db") || "[]") as any[]);
+const waitReady = () =>
+  page.waitForFunction(() => !document.body.innerText.includes("최초 구동 시 인터넷 회선"), null, { timeout: 180_000 });
+const barcodeStatus = async (code: string) => {
+  await page.locator("#inspection-barcode-input").fill(code);
+  await page.waitForTimeout(300);
+  return (await page.getByText(/^(READY|MATCHED|NOT_FOUND)$/).first().innerText()).trim();
+};
+
 const rows: any[] = [];
 let failed = 0;
 const check = (id: string, key: string, actual: string, expected: string | undefined) => {
@@ -34,6 +44,49 @@ const check = (id: string, key: string, actual: string, expected: string | undef
   if (!ok) failed++;
   log(`${ok ? "통과" : "불일치"} ${id} ${key}: ${actual} (본문 ${expected})`);
 };
+
+/** PB2-05: 양품 오탐 정정 → 통계·이력 이동, 새로고침 뒤 유지, 엑셀 보고서 반영 */
+async function checkOverride(id: string, h: any, f: Record<string, string>) {
+  const before = (await settings()).stats;
+  await page.getByRole("button", { name: /양품 오탐 정정/ }).click();
+  await page.waitForTimeout(1000);
+  const after = await settings();
+  const row = after.historyList.find((x: any) => x.id === h.id);
+  check(id, "통계 이동", `OK ${after.stats.ok - before.ok >= 0 ? "+" : ""}${after.stats.ok - before.ok} · NG ${after.stats.ng - before.ng}`, f.statsMove);
+  check(id, "정정 사유", String(row?.result === "OK" && String(row?.reason).startsWith(f.reasonPrefix)), "true");
+  await page.reload();
+  await waitReady();
+  const reloaded = await settings();
+  const kept = reloaded.historyList.find((x: any) => x.id === h.id);
+  check(id, "새로고침 뒤 정정 유지", String(kept?.result === "OK" && reloaded.stats.ok === after.stats.ok), "true");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "엑셀출력" }).click()]);
+  const b64 = readFileSync(await download.path()).toString("base64");
+  const sheet: any[] = await page.evaluate((data: string) => {
+    const X = (window as any).XLSX;
+    const wb = X.read(data, { type: "base64" });
+    return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+  }, b64);
+  const xrow = sheet.find((r) => r["부품 일련번호"] === h.serial);
+  check(id, "엑셀 정정 반영", String(xrow?.["판정 결과"] === "OK" && String(xrow?.["세부 진단 내역"]).startsWith(f.reasonPrefix)), "true");
+}
+
+/** PB2-06: 확인 창을 15초 그대로 두면 미분류로 저장되고, 바로 다음 불량에서도 확인 창이 15초부터 다시 뜬다 */
+async function checkAutoSaveThenNext(id: string, h: any, f: Record<string, string>) {
+  const dbBefore = (await defectDb()).length;
+  await page.getByText(/초 후 자동 백업/).waitFor({ state: "detached", timeout: 25_000 });
+  const db = await defectDb();
+  check(id, "자동 저장 건수", String(db.length - dbBefore), "1");
+  check(id, "자동 저장 유형", db.find((d: any) => d.id === h.id)?.defectType ?? "?", f.autoType);
+  const n = (await history()).length;
+  await page.getByRole("button", { name: /DEF-01 납 브릿지/ }).click();
+  await page.waitForFunction((k: number) => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []).length > k, n, { timeout: 40_000 });
+  const label = page.getByText(/\d+초 후 자동 백업/);
+  const shown = await label.waitFor({ timeout: 3000 }).then(() => true, () => false);
+  const sec = shown ? Number((await label.innerText()).match(/(\d+)초/)?.[1]) : 0;
+  check(id, "다음 불량 확인 창", shown && sec >= 13 ? f.nextCountdown : String(sec), f.nextCountdown);
+  check(id, "다음 불량 바로 저장 안 됨", String((await defectDb()).length - dbBefore), "1");
+  if (shown) await page.getByRole("button", { name: /불량 DB 백업/ }).click();
+}
 
 for (const s of allScenarios()) {
   if (s.demo.kind === "inspect") {
@@ -52,6 +105,11 @@ for (const s of allScenarios()) {
       w.__verdictObserver = new MutationObserver(read);
       w.__verdictObserver.observe(document.getElementById("pb-verdict")!, { childList: true, characterData: true, subtree: true });
     });
+    if (s.figures.unknown) {
+      // PB2-01: 등록 안 된 코드 → NOT_FOUND, 기준 이름이 든 코드 → MATCHED
+      check(s.id, "모르는 바코드", await barcodeStatus("AOI-PCB-M77"), s.figures.unknown);
+      check(s.id, "기준 바코드", await barcodeStatus("DEMO-GOLDEN-REV2.4"), s.figures.matched);
+    }
     await openDemo(s.id);
     await page.waitForFunction((n: number) => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []).length > n, before, { timeout: 40_000 });
     const h = (await history())[0];
@@ -67,6 +125,8 @@ for (const s of allScenarios()) {
     check(s.id, "결함 영역", String((h.defects || []).length), s.figures.blobs ?? s.figures.precisionBlobs);
     check(s.id, "유사도", `${h.similarityCV}%`, s.figures.similarity);
     if (h.result === "OK") await page.getByRole("button", { name: "다음 제품 검사 개시" }).click();
+    else if (s.figures.statsMove) await checkOverride(s.id, h, s.figures);
+    else if (s.figures.nextCountdown) await checkAutoSaveThenNext(s.id, h, s.figures);
     else await page.getByRole("button", { name: /불량 DB 백업/ }).click();
     await page.waitForTimeout(1500);
   } else {

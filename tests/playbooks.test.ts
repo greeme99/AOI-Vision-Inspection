@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { PLAYBOOKS, allScenarios, type PlaybookTarget } from "../src/guides/playbooks.ts";
 import { DEMO_SAMPLES } from "../src/demo/demoSamples.ts";
 import { SCENARIO_DEFECT_KNOWLEDGE_SEED, SCENARIO_INSPECTION_HISTORY_SEED } from "../src/data/testDataset.ts";
-import { statsFromHistory, yieldPercent } from "../src/utils/inspectionStats.ts";
+import { OVERRIDE_PREFIX, statsFromHistory, yieldPercent } from "../src/utils/inspectionStats.ts";
 import { buildParetoData } from "../src/utils/pareto.ts";
 import { buildEnhancedVlmPrompt, markAllLearned } from "../src/utils/defectLearner.ts";
 import { UNCLASSIFIED_DEFECT } from "../src/utils/defectTypes.ts";
@@ -19,10 +19,13 @@ const byId = (id: string) => {
 };
 const pct = (learned: number, total: number) => `${learned} / ${total} (${Math.round((learned / total) * 100)}%)`;
 
-test("사례 8건, ID가 유일하고 모든 화면 경로가 실제 화면 요소로 이어진다", () => {
+test("Playbook-01 8건 + Playbook-02 6건, ID가 유일하고 모든 화면 경로가 실제 화면 요소로 이어진다", () => {
   const ids = [...PLAYBOOKS.map((p) => p.id), ...scenarios.map((s) => s.id)];
   assert.equal(new Set(ids).size, ids.length);
-  assert.equal(scenarios.length, 8);
+  const count = (id: string) => PLAYBOOKS.find((p) => p.id === id)!.chapters.reduce((n, c) => n + c.scenarios.length, 0);
+  assert.equal(count("playbook-01"), 8);
+  assert.equal(count("playbook-02"), 6);
+  for (const p of PLAYBOOKS) for (const s of p.chapters.flatMap((c) => c.scenarios)) assert.ok(s.id.startsWith(`PB${Number(p.code.split("-")[1])}-`), s.id);
   for (const s of scenarios) {
     assert.ok(s.path.length > 0, s.id);
     for (const p of s.path) assert.ok(TARGETS.includes(p.target), `${s.id} → ${p.label}`);
@@ -73,4 +76,17 @@ test("PB1-08 학습 반영 상태와 프롬프트 규칙 수를 다시 계산", 
   const top = prompt.split("주요 빈출 불량 유형: ")[1].split("\n")[0].split("), ").length;
   assert.equal(String(top), s.figures.topTypes);
   assert.equal(String((prompt.match(/- 사례\d+:/g) || []).length), s.figures.examples);
+});
+
+test("Playbook-02 판정 수치가 샘플의 기대 판정과 맞고, 정정·자동 저장 표시가 코드와 같다", () => {
+  for (const id of ["PB2-01", "PB2-02", "PB2-03", "PB2-04", "PB2-05", "PB2-06"]) {
+    const s = byId(id);
+    if (s.demo.kind !== "inspect") continue;
+    const sampleId = s.demo.sampleId;
+    assert.equal(s.figures.verdict, DEMO_SAMPLES.find((x) => x.id === sampleId)!.expected, id);
+  }
+  const pb204 = byId("PB2-04").demo;
+  assert.equal(pb204.kind === "inspect" ? pb204.preset : "", "speed");
+  assert.equal(byId("PB2-05").figures.reasonPrefix, OVERRIDE_PREFIX);
+  assert.equal(byId("PB2-06").figures.autoType, UNCLASSIFIED_DEFECT);
 });
