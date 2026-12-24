@@ -28,6 +28,11 @@ const openDemo = async (id: string) => {
   await page.locator(`[data-scenario="${id}"]`).getByRole("button", { name: /데모 열기/ }).click();
 };
 
+// 사이드바 항목으로 서랍을 연다(이미 열려 있으면 그대로)
+const openDrawer = async (name: string) => {
+  const btn = page.getByRole("button", { name, exact: true });
+  if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();
+};
 const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}"));
 const defectDb = () => page.evaluate(() => JSON.parse(localStorage.getItem("aoi_defect_db") || "[]") as any[]);
 const waitReady = () =>
@@ -166,14 +171,17 @@ for (const s of allScenarios()) {
   // 플레이북 데모가 검사를 켜 둔 상태(운영 모드라 프리셋 잠김)이므로 새로 연 화면에서 바꾼다
   await page.reload();
   await waitReady();
+  await openDrawer("감도·ROI 레시피");
   await page.getByRole("button", { name: "정밀 검사" }).click();
   await page.reload();
   await waitReady();
+  await openDrawer("감도·ROI 레시피");
   check("재시작", "프리셋 이름 복원", String(await page.getByText("정밀 검사 모드").first().isVisible()), "true");
   // 이름만 복원되고 값은 이전 프리셋 값으로 남던 문제(운영 화면에서 발견) 재발 방지
   check("재시작", "프리셋 값 복원(매치 패스 컷오프)", await page.getByRole("spinbutton").first().inputValue(), "97");
   check("재시작", "프리셋 값 복원(AbsDiff Threshold)", String(JSON.parse((await page.evaluate(() => localStorage.getItem("VLM_AOI_SETTINGS_V2"))) || "{}").binaryThreshold), "35");
   const n = (await history()).length;
+  await openDrawer("입력 소스");
   await page.getByRole("button", { name: "골든 마스터 (기준 양품)" }).click();
   await page.getByRole("button", { name: /검사 개시/ }).click();
   // 3단계: 검사 중(운영 모드)에는 감도·ROI 잠금, 헤더에 모드 표시
@@ -203,10 +211,22 @@ for (const s of allScenarios()) {
     const box = await page.getByTestId("engine-status").boundingBox();
     check("헤더", `${width}px 엔진 상태 보임`, String(!!box && box.x + box.width <= width), "true");
   }
+  // UI 재배치 1단계: 사이드바 주 메뉴 · 캔버스 위 툴바 · 서랍
+  const nav = page.getByRole("navigation", { name: "주 메뉴" });
+  for (const name of ["검사 캔버스", "입력 소스", "기준 마스터", "감도·ROI 레시피", "파레토 분석", "Gemini VLM 설정", "Playbook 가이드", "엑셀 출력", "독립형 HTML 추출 (로컬 PC용)"]) {
+    check("골격", `사이드바 ${name}`, String(await nav.getByRole("button", { name, exact: true }).isVisible()), "true");
+  }
+  check("골격", "툴바 검사 개시 버튼", String(await page.getByTestId("inspection-toolbar").getByRole("button", { name: /검사 개시/ }).isVisible()), "true");
+  check("골격", "처음 열린 서랍", String(await page.getByRole("region", { name: "입력 소스" }).isVisible()), "true");
+  await page.getByRole("button", { name: "기준 마스터", exact: true }).click();
+  check("골격", "서랍 전환(하나만 열림)", `${await page.getByRole("region", { name: "기준 마스터" }).isVisible()}/${await page.getByRole("region", { name: "입력 소스" }).isVisible()}`, "true/false");
+  await page.getByRole("button", { name: "기준 마스터 닫기" }).click();
+  check("골격", "서랍 닫기", String(await page.getByRole("region", { name: "기준 마스터" }).isVisible()), "false");
   await page.getByRole("button", { name: "환경 설정", exact: true }).click();
-  check("헤더", "설정 메뉴 HTML 추출", String(await page.getByRole("menuitem", { name: /독립형 HTML 추출/ }).isVisible()), "true");
+  check("헤더", "설정 메뉴 테마", String(await page.getByRole("menuitemradio", { name: /밝음/ }).isVisible()), "true");
   await page.keyboard.press("Escape");
-  await page.mouse.click(5, 300);
+  await page.mouse.click(700, 5);
+  await openDrawer("입력 소스");
   await page.setViewportSize({ width: 800, height: 900 });
   await page.waitForTimeout(300);
   const noPageOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);

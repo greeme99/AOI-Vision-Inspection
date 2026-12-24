@@ -27,6 +27,10 @@ import { OK_FRAMES_TO_PASS } from "./utils/liveVerdict";
 import { inputSourceLabel, presetLabel, engineStatus, unclassifiedCount, modeLabel } from "./utils/headerStatus";
 import { UNCLASSIFIED_DEFECT } from "./utils/defectTypes";
 import { AppHeader } from "./components/AppHeader";
+import { AppSidebar } from "./components/AppSidebar";
+import { SideDrawer } from "./components/SideDrawer";
+import { InspectionToolbar } from "./components/InspectionToolbar";
+import { type DrawerId, DRAWER_TITLE, toggleDrawer, drawerForTarget, inputShortLabel } from "./utils/layoutNav";
 
 // 글로벌 브라우저 전역 객체 타이핑 선언
 const cv = (window as any).cv;
@@ -172,6 +176,8 @@ export default function App() {
   const [showDefectFeedbackModal, setShowDefectFeedbackModal] = useState(false);
   const [showDefectKnowledgeBaseModal, setShowDefectKnowledgeBaseModal] = useState(false);
   const [showParetoModal, setShowParetoModal] = useState(false);
+  // 사이드 서랍: 처음에는 입력 소스를 열어 둔다(검사 전 가장 먼저 고르는 것)
+  const [openDrawer, setOpenDrawer] = useState<DrawerId | null>("input");
   // 현장 적용 플레이북(주소 끝이 #playbook이면 바로 연다)
   const [showPlaybook, setShowPlaybook] = useState<boolean>(
     () => typeof window !== "undefined" && window.location.hash === "#playbook"
@@ -1634,11 +1640,16 @@ export default function App() {
     setShowPlaybook(false);
     if (target === "pareto") return setShowParetoModal(true);
     if (target === "knowledge") return setShowDefectKnowledgeBaseModal(true);
-    const el = document.getElementById(PLAYBOOK_ANCHORS[target]);
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.add("ring-2", "ring-blue-500");
-    setTimeout(() => el.classList.remove("ring-2", "ring-blue-500"), 2000);
+    // 요소가 서랍 안에 있으면 서랍부터 연 뒤(다음 그리기 이후) 그 요소로 이동한다
+    const drawer = drawerForTarget(target);
+    if (drawer) setOpenDrawer(drawer);
+    setTimeout(() => {
+      const el = document.getElementById(PLAYBOOK_ANCHORS[target]);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-blue-500");
+      setTimeout(() => el.classList.remove("ring-2", "ring-blue-500"), 2000);
+    }, drawer ? 60 : 0);
   };
 
   const deleteMasterItem = (key: string) => {
@@ -1861,29 +1872,6 @@ export default function App() {
 
   return (
     <div className={`flex flex-col h-screen overflow-hidden font-sans antialiased transition-colors duration-200 ${t.bodyBg}`}>
-      {/* 1. 최상단 헤더: 제품명·입력 조건 · 주 메뉴 · 상태/보조 */}
-      <AppHeader
-        theme={theme}
-        t={t}
-        activeView={showParetoModal ? "pareto" : showDefectKnowledgeBaseModal ? "knowledge" : "inspect"}
-        inputLabel={inputSourceLabel({ demoSampleId, isUsingPhoneStream, isCameraActive })}
-        presetText={presetLabel(currentPreset)}
-        modeText={modeLabel(isInspecting)}
-        engine={engineStatus({ cvReady: isLoaderReady, dlReady: isDlLoaded, fps, latencyMs: processingTime })}
-        defectCount={defectList.length}
-        unclassified={unclassifiedCount(defectList, UNCLASSIFIED_DEFECT)}
-        isSoundAlertEnabled={isSoundAlertEnabled}
-        phoneConnected={phoneConnected}
-        phoneDeviceName={phoneDeviceName}
-        onOpenPareto={() => setShowParetoModal(true)}
-        onOpenKnowledge={() => setShowDefectKnowledgeBaseModal(true)}
-        onOpenPlaybook={() => setShowPlaybook(true)}
-        onToggleSound={toggleSoundAlert}
-        onOpenPhone={() => setShowPhoneBridgeModal(true)}
-        onThemeChange={handleThemeChange}
-        onExportHtml={handleExportHTML}
-      />
-
       {/* 내부 라이브러리 탑재 대기 오버레이 */}
       <AnimatePresence>
         {!isLoaderReady && (
@@ -1899,100 +1887,225 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* 2. 대시보드 3 패널 스페이스 */}
-      {/* 1024px 미만에서는 세 패널을 세로로 쌓아 겹치지 않게 한다(U1) */}
-      <div className="flex flex-col lg:flex-row flex-1 overflow-y-auto lg:overflow-hidden relative z-10">
-        <LeftPanel
+      {/* 화면 골격: 사이드바 | (상단바 / 서랍 · 툴바+캔버스 · 판정 패널). 1024px 미만에서는 세로로 쌓는다 */}
+      <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
+        <AppSidebar
           theme={theme}
-          t={t}
-          selectedCamera={selectedCamera}
-          setSelectedCamera={setSelectedCamera}
-          cameras={cameras}
-          toggleCamera={toggleCamera}
-          isCameraActive={isCameraActive}
-          isFlipped={isFlipped}
-          setIsFlipped={setIsFlipped}
-          cameraAngle={cameraAngle}
-          setCameraAngle={setCameraAngle}
-          zoomLevel={zoomLevel}
-          setZoomLevel={setZoomLevel}
-          zoomCapabilities={zoomCapabilities}
-          handleZoomChange={handleZoomChange}
-          masterList={masterList}
-          selectedMasterName={selectedMasterName}
-          handleRegisterMasterClick={handleRegisterMasterClick}
-          handleSelectMasterChange={handleSelectMasterChange}
-          deleteMasterItem={deleteMasterItem}
-          barcodeValue={barcodeValue}
-          handleBarcodeChange={handleBarcodeChange}
-          barcodeMatchStatus={barcodeMatchStatus}
-          extractedBarcode={extractedBarcode}
-          saveFolderName={saveFolderName}
-          selectLocalSaveFolder={selectLocalSaveFolder}
-          openPhoneBridgeModal={() => setShowPhoneBridgeModal(true)}
+          openDrawer={openDrawer}
+          onToggleDrawer={(d) => setOpenDrawer((cur) => toggleDrawer(cur, d))}
+          onCloseDrawers={() => setOpenDrawer(null)}
+          inputShort={inputShortLabel({ demoSampleId, isUsingPhoneStream, isCameraActive })}
+          masterCount={Object.keys(masterList).length}
+          settingsLocked={isInspecting}
+          defectCount={defectList.length}
+          unclassified={unclassifiedCount(defectList, UNCLASSIFIED_DEFECT)}
+          activeView={showParetoModal ? "pareto" : showDefectKnowledgeBaseModal ? "knowledge" : "inspect"}
+          onOpenKnowledge={() => setShowDefectKnowledgeBaseModal(true)}
+          onOpenPareto={() => setShowParetoModal(true)}
+          onOpenVlm={() => openPlaybookTarget("vlm")}
+          onOpenPlaybook={() => setShowPlaybook(true)}
+          onExportExcel={triggerExportExcel}
+          onExportHtml={handleExportHTML}
           phoneConnected={phoneConnected}
           phoneDeviceName={phoneDeviceName}
-          isUsingPhoneStream={isUsingPhoneStream}
-          setIsUsingPhoneStream={setIsUsingPhoneStream}
-          demoPanel={
-            <DemoSamplePanel
-              theme={theme}
-              t={t}
-              activeSampleId={demoSampleId}
-              onSelectSample={startDemoSample}
-              onStop={stopDemoSample}
-            />
-          }
+          onOpenPhone={() => setShowPhoneBridgeModal(true)}
         />
 
-        <CenterPanel
-          theme={theme}
-          t={t}
-          drawingMode={drawingMode}
-          setDrawingMode={setDrawingMode}
-          showGrid={showGrid}
-          setShowGrid={setShowGrid}
-          videoRef={videoRef}
-          outputCanvasRef={outputCanvasRef}
-          diffCanvasRef={diffCanvasRef}
-          handleRoiMouseDown={handleRoiMouseDown}
-          handleRoiMouseMove={handleRoiMouseMove}
-          handleRoiMouseUp={handleRoiMouseUp}
-          binaryThreshold={binaryThreshold}
-          setBinaryThreshold={handleManualBinaryThresholdChange}
-          passThreshold={passThreshold}
-          setPassThreshold={handleManualPassThresholdChange}
-          currentPreset={currentPreset}
-          applyPreset={applyPreset}
-          deepLearningEnabled={deepLearningEnabled}
-          vlmEnabled={vlmEnabled}
-          settingsLocked={isInspecting}
-        />
+        <div className="flex flex-col flex-1 min-w-0 lg:min-h-0">
+          <AppHeader
+            theme={theme}
+            t={t}
+            inputLabel={inputSourceLabel({ demoSampleId, isUsingPhoneStream, isCameraActive })}
+            presetText={presetLabel(currentPreset)}
+            modeText={modeLabel(isInspecting)}
+            engine={engineStatus({ cvReady: isLoaderReady, dlReady: isDlLoaded, fps, latencyMs: processingTime })}
+            defectCount={defectList.length}
+            unclassified={unclassifiedCount(defectList, UNCLASSIFIED_DEFECT)}
+            isSoundAlertEnabled={isSoundAlertEnabled}
+            phoneConnected={phoneConnected}
+            phoneDeviceName={phoneDeviceName}
+            onOpenKnowledge={() => setShowDefectKnowledgeBaseModal(true)}
+            onOpenInput={() => setOpenDrawer("input")}
+            onOpenRecipe={() => setOpenDrawer("recipe")}
+            onOpenPlaybook={() => setShowPlaybook(true)}
+            onToggleSound={toggleSoundAlert}
+            onOpenPhone={() => setShowPhoneBridgeModal(true)}
+            onThemeChange={handleThemeChange}
+          />
 
-        <RightPanel
-          theme={theme}
-          t={t}
-          isInspecting={isInspecting}
-          continuousOkFrames={continuousOkFrames}
-          lastFrameOk={lastFrameOk}
-          simHistory={simHistory}
-          vlmEnabled={vlmEnabled}
-          setVlmEnabled={setVlmEnabled}
-          showApiKeyInput={showApiKeyInput}
-          setShowApiKeyInput={setShowApiKeyInput}
-          vlmApiKey={vlmApiKey}
-          setVlmApiKey={setVlmApiKey}
-          vlmPrompt={vlmPrompt}
-          setVlmPrompt={updateVlmPrompt}
-          vlmReport={vlmReport}
-          isVlmProcessing={isVlmProcessing}
-          defectCount={defectCount}
-          stats={stats}
-          passThreshold={passThreshold}
-          toggleInspectionState={toggleInspectionState}
-          historyList={historyList}
-          triggerExportExcel={triggerExportExcel}
-        />
+          <div className="flex flex-col lg:flex-row flex-1 lg:min-h-0 relative z-10">
+            <SideDrawer theme={theme} title={DRAWER_TITLE.input} open={openDrawer === "input"} onClose={() => setOpenDrawer(null)}>
+              <LeftPanel
+                theme={theme}
+                t={t}
+                selectedCamera={selectedCamera}
+                setSelectedCamera={setSelectedCamera}
+                cameras={cameras}
+                toggleCamera={toggleCamera}
+                isCameraActive={isCameraActive}
+                isFlipped={isFlipped}
+                setIsFlipped={setIsFlipped}
+                cameraAngle={cameraAngle}
+                setCameraAngle={setCameraAngle}
+                zoomLevel={zoomLevel}
+                setZoomLevel={setZoomLevel}
+                zoomCapabilities={zoomCapabilities}
+                handleZoomChange={handleZoomChange}
+                masterList={masterList}
+                selectedMasterName={selectedMasterName}
+                handleRegisterMasterClick={handleRegisterMasterClick}
+                handleSelectMasterChange={handleSelectMasterChange}
+                deleteMasterItem={deleteMasterItem}
+                barcodeValue={barcodeValue}
+                handleBarcodeChange={handleBarcodeChange}
+                barcodeMatchStatus={barcodeMatchStatus}
+                extractedBarcode={extractedBarcode}
+                saveFolderName={saveFolderName}
+                selectLocalSaveFolder={selectLocalSaveFolder}
+                openPhoneBridgeModal={() => setShowPhoneBridgeModal(true)}
+                phoneConnected={phoneConnected}
+                phoneDeviceName={phoneDeviceName}
+                isUsingPhoneStream={isUsingPhoneStream}
+                setIsUsingPhoneStream={setIsUsingPhoneStream}
+                part="input"
+                demoPanel={
+                  <DemoSamplePanel
+                    theme={theme}
+                    t={t}
+                    activeSampleId={demoSampleId}
+                    onSelectSample={startDemoSample}
+                    onStop={stopDemoSample}
+                  />
+                }
+              />
+            </SideDrawer>
+            <SideDrawer theme={theme} title={DRAWER_TITLE.master} open={openDrawer === "master"} onClose={() => setOpenDrawer(null)}>
+              <LeftPanel
+                theme={theme}
+                t={t}
+                selectedCamera={selectedCamera}
+                setSelectedCamera={setSelectedCamera}
+                cameras={cameras}
+                toggleCamera={toggleCamera}
+                isCameraActive={isCameraActive}
+                isFlipped={isFlipped}
+                setIsFlipped={setIsFlipped}
+                cameraAngle={cameraAngle}
+                setCameraAngle={setCameraAngle}
+                zoomLevel={zoomLevel}
+                setZoomLevel={setZoomLevel}
+                zoomCapabilities={zoomCapabilities}
+                handleZoomChange={handleZoomChange}
+                masterList={masterList}
+                selectedMasterName={selectedMasterName}
+                handleRegisterMasterClick={handleRegisterMasterClick}
+                handleSelectMasterChange={handleSelectMasterChange}
+                deleteMasterItem={deleteMasterItem}
+                barcodeValue={barcodeValue}
+                handleBarcodeChange={handleBarcodeChange}
+                barcodeMatchStatus={barcodeMatchStatus}
+                extractedBarcode={extractedBarcode}
+                saveFolderName={saveFolderName}
+                selectLocalSaveFolder={selectLocalSaveFolder}
+                openPhoneBridgeModal={() => setShowPhoneBridgeModal(true)}
+                phoneConnected={phoneConnected}
+                phoneDeviceName={phoneDeviceName}
+                isUsingPhoneStream={isUsingPhoneStream}
+                setIsUsingPhoneStream={setIsUsingPhoneStream}
+                part="master"
+              />
+            </SideDrawer>
+            <SideDrawer theme={theme} title={DRAWER_TITLE.recipe} open={openDrawer === "recipe"} onClose={() => setOpenDrawer(null)}>
+              <CenterPanel
+                theme={theme}
+                t={t}
+                drawingMode={drawingMode}
+                setDrawingMode={setDrawingMode}
+                showGrid={showGrid}
+                setShowGrid={setShowGrid}
+                videoRef={videoRef}
+                outputCanvasRef={outputCanvasRef}
+                diffCanvasRef={diffCanvasRef}
+                handleRoiMouseDown={handleRoiMouseDown}
+                handleRoiMouseMove={handleRoiMouseMove}
+                handleRoiMouseUp={handleRoiMouseUp}
+                binaryThreshold={binaryThreshold}
+                setBinaryThreshold={handleManualBinaryThresholdChange}
+                passThreshold={passThreshold}
+                setPassThreshold={handleManualPassThresholdChange}
+                currentPreset={currentPreset}
+                applyPreset={applyPreset}
+                deepLearningEnabled={deepLearningEnabled}
+                vlmEnabled={vlmEnabled}
+                settingsLocked={isInspecting}
+                section="recipe"
+              />
+            </SideDrawer>
+
+            <div className={`flex flex-col flex-1 min-w-0 lg:min-h-0 ${t.screenBg}`}>
+              <div className="px-4 pt-3">
+                <InspectionToolbar
+                  theme={theme}
+                  inputLabel={inputSourceLabel({ demoSampleId, isUsingPhoneStream, isCameraActive })}
+                  isInspecting={isInspecting}
+                  toggleInspectionState={toggleInspectionState}
+                  stats={stats}
+                  lastFrameOk={lastFrameOk}
+                  continuousOkFrames={continuousOkFrames}
+                  simHistory={simHistory}
+                />
+              </div>
+              <CenterPanel
+                theme={theme}
+                t={t}
+                drawingMode={drawingMode}
+                setDrawingMode={setDrawingMode}
+                showGrid={showGrid}
+                setShowGrid={setShowGrid}
+                videoRef={videoRef}
+                outputCanvasRef={outputCanvasRef}
+                diffCanvasRef={diffCanvasRef}
+                handleRoiMouseDown={handleRoiMouseDown}
+                handleRoiMouseMove={handleRoiMouseMove}
+                handleRoiMouseUp={handleRoiMouseUp}
+                binaryThreshold={binaryThreshold}
+                setBinaryThreshold={handleManualBinaryThresholdChange}
+                passThreshold={passThreshold}
+                setPassThreshold={handleManualPassThresholdChange}
+                currentPreset={currentPreset}
+                applyPreset={applyPreset}
+                deepLearningEnabled={deepLearningEnabled}
+                vlmEnabled={vlmEnabled}
+                settingsLocked={isInspecting}
+                section="view"
+              />
+            </div>
+
+              <RightPanel
+                theme={theme}
+                t={t}
+                isInspecting={isInspecting}
+                continuousOkFrames={continuousOkFrames}
+                lastFrameOk={lastFrameOk}
+                simHistory={simHistory}
+                vlmEnabled={vlmEnabled}
+                setVlmEnabled={setVlmEnabled}
+                showApiKeyInput={showApiKeyInput}
+                setShowApiKeyInput={setShowApiKeyInput}
+                vlmApiKey={vlmApiKey}
+                setVlmApiKey={setVlmApiKey}
+                vlmPrompt={vlmPrompt}
+                setVlmPrompt={updateVlmPrompt}
+                vlmReport={vlmReport}
+                isVlmProcessing={isVlmProcessing}
+                defectCount={defectCount}
+                stats={stats}
+                passThreshold={passThreshold}
+                historyList={historyList}
+                triggerExportExcel={triggerExportExcel}
+              />
+          </div>
+        </div>
       </div>
 
       <SaveMasterModal
