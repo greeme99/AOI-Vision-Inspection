@@ -244,7 +244,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       </div>
 
       {/* 기준 양품 레지스트리 */}
-      <div className="space-y-3 pt-3 border-t border-dashed" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
+      <div id="pb-master" className="space-y-3 pt-3 border-t border-dashed scroll-mt-4" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
         <div className="flex justify-between items-center">
           <h3 className={`text-xs font-bold tracking-wider flex items-center gap-2 ${t.accentLabel}`}>
             <Layers className="w-3.5 h-3.5" /> 기준 양품(Master Image)

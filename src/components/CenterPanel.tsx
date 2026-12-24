@@ -105,7 +105,7 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
       </div>
 
       {/* 중앙 하단 세부 전처리 및 감도 프리셋 튜닝 패널 */}
-      <div className={`mt-4 shrink-0 border rounded-2xl p-3.5 space-y-3 transition-all ${t.cardBg}`} style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
+      <div id="pb-preset" className={`mt-4 shrink-0 border rounded-2xl p-3.5 space-y-3 transition-all ${t.cardBg}`} style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
         
         {/* 1. 검사 감도 튜닝 프리셋 헤더 및 버튼 그룹 */}
         <div className="flex items-center justify-between pb-2.5 border-b" style={{ borderColor: theme === "light" ? "#e2e8f0" : "#202032" }}>

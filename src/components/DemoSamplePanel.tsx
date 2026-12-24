@@ -16,6 +16,7 @@ export const DemoSamplePanel: React.FC<DemoSamplePanelProps> = ({ theme, t, acti
   const active = DEMO_SAMPLES.find((s) => s.id === activeSampleId);
   return (
     <section
+      id="pb-demo"
       aria-label="데모 샘플 보드"
       className={`p-3 rounded-xl border space-y-2.5 ${
         theme === "light" ? "bg-amber-50/60 border-amber-200" : "bg-amber-500/5 border-amber-500/20"
