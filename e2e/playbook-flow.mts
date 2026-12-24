@@ -163,6 +163,9 @@ for (const s of allScenarios()) {
 
 // U5·U8: 새로고침 뒤 프리셋 이름과 기준 양품이 복원돼, 마스터를 다시 누르지 않아도 판정된다
 {
+  // 플레이북 데모가 검사를 켜 둔 상태(운영 모드라 프리셋 잠김)이므로 새로 연 화면에서 바꾼다
+  await page.reload();
+  await waitReady();
   await page.getByRole("button", { name: "정밀 검사" }).click();
   await page.reload();
   await waitReady();
@@ -173,6 +176,10 @@ for (const s of allScenarios()) {
   const n = (await history()).length;
   await page.getByRole("button", { name: "골든 마스터 (기준 양품)" }).click();
   await page.getByRole("button", { name: /검사 개시/ }).click();
+  // 3단계: 검사 중(운영 모드)에는 감도·ROI 잠금, 헤더에 모드 표시
+  check("운영모드", "헤더 모드 표시", (await page.getByTestId("run-mode").innerText()).trim(), "운영 중 · 설정 잠김");
+  check("운영모드", "프리셋 잠김", String(await page.getByRole("button", { name: "고속 검사" }).isDisabled()), "true");
+  check("운영모드", "ROI 그리기 잠김", String(await page.getByRole("button", { name: "사각형 그리기" }).isDisabled()), "true");
   const judged = await page
     .waitForFunction((k: number) => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []).length > k, n, { timeout: 20_000 })
     .then(() => true, () => false);

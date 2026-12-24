@@ -35,3 +35,8 @@ export function engineStatus(s: { cvReady: boolean; dlReady: boolean; fps: numbe
 export function unclassifiedCount(list: Array<{ defectType: string }>, unclassified: string): number {
   return (list || []).filter((d) => d.defectType === unclassified).length;
 }
+
+/** 운영/설정 모드: 검사 중이면 운영 모드(감도·ROI 잠금), 아니면 설정 모드 */
+export function modeLabel(isInspecting: boolean): string {
+  return isInspecting ? "운영 중 · 설정 잠김" : "설정 모드";
+}
