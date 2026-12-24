@@ -181,6 +181,9 @@ for (const s of allScenarios()) {
 
 // 헤더 개편: 개발 배지 없음, 1366px에서 헤더가 넘치지 않고 엔진 상태가 보임, 설정 메뉴, 1024px 미만 세로 배치
 {
+  // 앞 단계의 "OK 진단 완료" 창이 화면을 덮고 있으므로 새로 연 화면에서 본다
+  await page.reload();
+  await waitReady();
   check("헤더", "개발 배지 제거", String(await page.getByText("1단계 개선 완료").count()), "0");
   for (const width of [1366, 1920]) {
     await page.setViewportSize({ width, height: 900 });
