@@ -1,4 +1,5 @@
 import type { DefectRecord } from "../types.ts";
+import { UNCLASSIFIED_DEFECT } from "./defectTypes.ts";
 
 /**
  * 누적된 불량 DB 기록들을 분석하여 Gemini VLM을 위한 In-Context Few-Shot 학습 가이드라인 프롬프트를 생성합니다.
@@ -7,15 +8,18 @@ export function buildEnhancedVlmPrompt(
   basePrompt: string,
   defectList: DefectRecord[]
 ): { prompt: string; learnedCount: number } {
-  if (!defectList || defectList.length === 0) {
-    return { prompt: basePrompt, learnedCount: 0 };
+  // 미분류(확인 필요)는 작업자가 유형을 정하기 전이라 학습 사례에서 뺀다.
+  // 넣으면 프롬프트 빈출 1위가 "미분류"가 되어 VLM 판정 기준이 흐려진다.
+  const classified = (defectList || []).filter((d) => d.defectType !== UNCLASSIFIED_DEFECT);
+  if (classified.length === 0) {
+    return { prompt: basePrompt.split("[⚡ 현장 불량유형 DB")[0].trim(), learnedCount: 0 };
   }
 
   // 유형별로 불량 패턴 집계
   const typeCounts: Record<string, number> = {};
   const recentDefectNotes: string[] = [];
 
-  defectList.forEach((d) => {
+  classified.forEach((d) => {
     typeCounts[d.defectType] = (typeCounts[d.defectType] || 0) + 1;
     if (d.feedbackNote || d.aiReason) {
       const note = d.feedbackNote ? `[${d.defectType}] ${d.feedbackNote}` : `[${d.defectType}] ${d.aiReason}`;
@@ -48,7 +52,7 @@ ${fewShotExamples}
 
   return {
     prompt: basePrompt.split("[⚡ 현장 불량유형 DB")[0].trim() + feedbackLearningSection,
-    learnedCount: defectList.length,
+    learnedCount: classified.length,
   };
 }
 

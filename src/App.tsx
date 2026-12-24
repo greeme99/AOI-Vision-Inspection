@@ -8,6 +8,7 @@ import { buildEnhancedVlmPrompt, markAllLearned } from "./utils/defectLearner";
 import { playOkSound, playNgSound, setSoundEnabled } from "./utils/audioAlert";
 import { SCENARIO_DEFECT_KNOWLEDGE_SEED, SCENARIO_INSPECTION_HISTORY_SEED } from "./data/testDataset";
 import { applyFalsePositiveOverride, statsFromHistory } from "./utils/inspectionStats";
+import { pickStartupMaster, restorePreset } from "./utils/startupMaster";
 import { cvVerdict, resolveVerdict, type VlmOutcome } from "./utils/verdict";
 import { demoSampleById } from "./demo/demoSamples";
 import { DemoSamplePanel } from "./components/DemoSamplePanel";
@@ -22,7 +23,8 @@ import { SmartphoneBridgeModal } from "./components/SmartphoneBridgeModal";
 import { DefectFeedbackModal } from "./components/DefectFeedbackModal";
 import { DefectKnowledgeBaseModal } from "./components/DefectKnowledgeBaseModal";
 import { DefectParetoModal } from "./components/DefectParetoModal";
-import { saveSettingsPatch } from "./utils/settingsStore";
+import { mergeSettings, saveSettingsPatch } from "./utils/settingsStore";
+import { OK_FRAMES_TO_PASS } from "./utils/liveVerdict";
 
 // 글로벌 브라우저 전역 객체 타이핑 선언
 const cv = (window as any).cv;
@@ -87,6 +89,7 @@ export default function App() {
 
   const applyPreset = (preset: "precision" | "standard" | "speed") => {
     setCurrentPreset(preset);
+    saveSettingsPatch({ preset });
     if (preset === "precision") {
       // 정밀 모드: 미세 결함/크랙/스크래치 탐지, 높은 유사도 기준, 딥러닝/VLM 풀가동
       setBinaryThreshold(35);
@@ -114,11 +117,13 @@ export default function App() {
   const handleManualBinaryThresholdChange = (val: number) => {
     setBinaryThreshold(val);
     setCurrentPreset("custom");
+    saveSettingsPatch({ preset: "custom", binaryThreshold: val });
   };
 
   const handleManualPassThresholdChange = (val: number) => {
     setPassThreshold(val);
     setCurrentPreset("custom");
+    saveSettingsPatch({ preset: "custom", passThreshold: val });
   };
 
   // --- VLM 지능형 진단 (Smart Inspection) ---
@@ -233,6 +238,10 @@ export default function App() {
     setStats(next.stats);
     setHistoryList(next.history);
     persistSettings(masterList, next.stats, next.history);
+    // 계기판도 정정 결과(PASS)로 맞춘다. 전에는 로그는 OK인데 "현재 판정"은 FAIL로 남았다
+    continuousOkFramesRef.current = OK_FRAMES_TO_PASS;
+    setContinuousOkFrames(OK_FRAMES_TO_PASS);
+    setLastFrameOk(true);
     // 판정 홀딩 해제
     setTimeout(() => {
       isFrozenRef.current = false;
@@ -312,6 +321,9 @@ export default function App() {
 
   // --- 로컬 캐시 마스터 매트(OpenCV) ---
   const masterMatRef = useRef<any>(null);
+  /** 새로고침 전에 고른 기준 양품 이름(복원용). 한 번 쓰고 비운다 */
+  const savedActiveMasterRef = useRef<unknown>(undefined);
+  const startupMasterDoneRef = useRef(false);
   const roiMaskRef = useRef<any>(null);
   const roiModeRef = useRef<"rect" | "auto_contour">("rect");
   const roiContoursRef = useRef<Array<{ x: number; y: number }>>([]);
@@ -363,6 +375,9 @@ export default function App() {
         if (config.registry) setMasterList(config.registry);
         if (config.stats) setStats(config.stats);
         if (config.theme) setTheme(config.theme);
+        const savedPreset = restorePreset(config.preset);
+        if (savedPreset) setCurrentPreset(savedPreset);
+        savedActiveMasterRef.current = config.activeMaster;
         if (config.historyList) {
           setHistoryList(config.historyList);
           // 히스토리 유사도 수집
@@ -534,7 +549,8 @@ export default function App() {
         historyList: updatedHistory,
         theme: updatedTheme
       };
-      localStorage.setItem("VLM_AOI_SETTINGS_V2", JSON.stringify(configObj));
+      // 프리셋 이름·선택한 기준처럼 여기서 다루지 않는 값은 지우지 않고 남긴다
+      localStorage.setItem("VLM_AOI_SETTINGS_V2", mergeSettings(localStorage.getItem("VLM_AOI_SETTINGS_V2"), configObj));
     } catch (e) {
       console.warn("용량 제한으로 설정 동기화 패스:", e);
     }
@@ -1655,6 +1671,7 @@ export default function App() {
 
   const handleSelectMasterChange = (name: string) => {
     setSelectedMasterName(name);
+    saveSettingsPatch({ activeMaster: name });
     if (!name || !masterList[name]) {
       if (masterMatRef.current) {
         masterMatRef.current.delete();
@@ -1706,6 +1723,17 @@ export default function App() {
     };
     img.src = item.dataURL;
   };
+
+  // U5: OpenCV가 준비되면 저장된 기준 양품을 다시 골라 둔다(기준이 하나뿐이면 그 기준)
+  useEffect(() => {
+    if (!isLoaderReady || startupMasterDoneRef.current || selectedMasterName) return;
+    const names = Object.keys(masterList);
+    if (names.length === 0) return;
+    startupMasterDoneRef.current = true;
+    const pick = pickStartupMaster(savedActiveMasterRef.current, names);
+    if (pick) handleSelectMasterChange(pick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaderReady, masterList, selectedMasterName]);
 
   // --- 11. 바코드 리더 입력 모듈 연동 ---
   const handleBarcodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {

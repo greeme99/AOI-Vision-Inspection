@@ -55,6 +55,8 @@ async function checkOverride(id: string, h: any, f: Record<string, string>) {
   await page.waitForTimeout(1000);
   const after = await settings();
   const row = after.historyList.find((x: any) => x.id === h.id);
+  const shown = (await page.locator("#pb-verdict .text-xl").first().innerText()).trim();
+  check(id, "정정 뒤 계기판", shown, "PASS (OK)");
   check(id, "통계 이동", `OK ${after.stats.ok - before.ok >= 0 ? "+" : ""}${after.stats.ok - before.ok} · NG ${after.stats.ng - before.ng}`, f.statsMove);
   check(id, "정정 사유", String(row?.result === "OK" && String(row?.reason).startsWith(f.reasonPrefix)), "true");
   await page.reload();
@@ -157,6 +159,21 @@ for (const s of allScenarios()) {
       check(s.id, "새로고침 뒤 프롬프트 유지", String(afterReload === learnedPrompt), "true");
     }
   }
+}
+
+// U5·U8: 새로고침 뒤 프리셋 이름과 기준 양품이 복원돼, 마스터를 다시 누르지 않아도 판정된다
+{
+  await page.getByRole("button", { name: "정밀 검사" }).click();
+  await page.reload();
+  await waitReady();
+  check("재시작", "프리셋 이름 복원", String(await page.getByText("정밀 검사 모드").first().isVisible()), "true");
+  const n = (await history()).length;
+  await page.getByRole("button", { name: "골든 마스터 (기준 양품)" }).click();
+  await page.getByRole("button", { name: /검사 개시/ }).click();
+  const judged = await page
+    .waitForFunction((k: number) => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []).length > k, n, { timeout: 20_000 })
+    .then(() => true, () => false);
+  check("재시작", "기준 양품 자동 선택 후 판정", judged ? (await history())[0].result : "판정 안 됨", "OK");
 }
 
 writeFileSync(`${OUT}/results.json`, JSON.stringify(rows, null, 2));
