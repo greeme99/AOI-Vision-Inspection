@@ -15,6 +15,7 @@ import {
   Camera
 } from "lucide-react";
 import { DefectRecord, DefectItem, ThemeStyles } from "../types";
+import { COMMON_DEFECT_TYPES, UNCLASSIFIED_DEFECT, suggestDefectType } from "../utils/defectTypes";
 
 interface DefectFeedbackModalProps {
   isOpen: boolean;
@@ -36,16 +37,6 @@ interface DefectFeedbackModalProps {
   t: ThemeStyles;
 }
 
-const COMMON_DEFECT_TYPES = [
-  "표면 스크래치",
-  "나사/체결 누락",
-  "틈새/유격 뒤틀림",
-  "외관 크랙/파손",
-  "이물/오염 부착",
-  "치수/형상 변형",
-  "사출 버/미성형",
-  "기타 결함"
-];
 
 export const DefectFeedbackModal: React.FC<DefectFeedbackModalProps> = ({
   isOpen,
@@ -56,7 +47,7 @@ export const DefectFeedbackModal: React.FC<DefectFeedbackModalProps> = ({
   theme,
   t,
 }) => {
-  const [selectedType, setSelectedType] = useState<string>("표면 스크래치");
+  const [selectedType, setSelectedType] = useState<string>(UNCLASSIFIED_DEFECT);
   const [customType, setCustomType] = useState<string>("");
   const [severity, setSeverity] = useState<"CRITICAL" | "MAJOR" | "MINOR">("MAJOR");
   const [feedbackNote, setFeedbackNote] = useState<string>("");
@@ -70,20 +61,7 @@ export const DefectFeedbackModal: React.FC<DefectFeedbackModalProps> = ({
       setIsAutoSaving(true);
       setFeedbackNote("");
       
-      const reason = defectCandidate.aiReason || "";
-      if (reason.includes("나사") || reason.includes("체결")) {
-        setSelectedType("나사/체결 누락");
-      } else if (reason.includes("틈새") || reason.includes("유격")) {
-        setSelectedType("틈새/유격 뒤틀림");
-      } else if (reason.includes("크랙") || reason.includes("파손")) {
-        setSelectedType("외관 크랙/파손");
-      } else if (reason.includes("이물") || reason.includes("오염")) {
-        setSelectedType("이물/오염 부착");
-      } else if (reason.includes("스크래치") || reason.includes("흠집")) {
-        setSelectedType("표면 스크래치");
-      } else {
-        setSelectedType("표면 스크래치");
-      }
+      setSelectedType(suggestDefectType(defectCandidate.aiReason));
     }
   }, [defectCandidate]);
 

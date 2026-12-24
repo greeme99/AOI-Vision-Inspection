@@ -4,9 +4,13 @@ import { motion, AnimatePresence } from "motion/react";
 import { MasterItem, InspectionHistory, ThemeStyles, CameraZoomCapabilities, DefectRecord, DefectItem } from "./types";
 import { exportStandaloneHTML } from "./utils/standaloneExporter";
 import { detectBarcodeFromElement } from "./utils/barcodeScanner";
-import { buildEnhancedVlmPrompt } from "./utils/defectLearner";
+import { buildEnhancedVlmPrompt, markAllLearned } from "./utils/defectLearner";
 import { playOkSound, playNgSound, setSoundEnabled } from "./utils/audioAlert";
 import { SCENARIO_DEFECT_KNOWLEDGE_SEED, SCENARIO_INSPECTION_HISTORY_SEED } from "./data/testDataset";
+import { statsFromHistory } from "./utils/inspectionStats";
+import { cvVerdict, resolveVerdict, type VlmOutcome } from "./utils/verdict";
+import { demoSampleById } from "./demo/demoSamples";
+import { DemoSamplePanel } from "./components/DemoSamplePanel";
 import { LeftPanel } from "./components/LeftPanel";
 import { CenterPanel } from "./components/CenterPanel";
 import { RightPanel } from "./components/RightPanel";
@@ -250,6 +254,10 @@ export default function App() {
     setTimeout(() => {
       const enhanced = buildEnhancedVlmPrompt(vlmPrompt, defectList);
       setVlmPrompt(enhanced.prompt);
+      // 학습에 쓴 기록을 "학습 반영"으로 표시해 학습 반영 상태(%)가 실제와 맞게 한다
+      const learned = markAllLearned(defectList);
+      setDefectList(learned);
+      localStorage.setItem("aoi_defect_db", JSON.stringify(learned));
       setIsAiLearning(false);
     }, 1200);
   };
@@ -258,7 +266,10 @@ export default function App() {
   const handleLoadScenarioSeed = () => {
     setDefectList(SCENARIO_DEFECT_KNOWLEDGE_SEED);
     setHistoryList(SCENARIO_INSPECTION_HISTORY_SEED);
-    setStats({ total: 20, ok: 12, ng: 8 });
+    // 통계는 이력에서 다시 센다(예전 고정값 OK 12·NG 8은 실제 이력 OK 10·NG 10과 달랐다)
+    const seedStats = statsFromHistory(SCENARIO_INSPECTION_HISTORY_SEED);
+    setStats(seedStats);
+    persistSettings(masterList, seedStats, SCENARIO_INSPECTION_HISTORY_SEED);
     if (typeof window !== "undefined") {
       localStorage.setItem("aoi_defect_db", JSON.stringify(SCENARIO_DEFECT_KNOWLEDGE_SEED));
     }
@@ -271,6 +282,12 @@ export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const outputCanvasRef = useRef<HTMLCanvasElement>(null);
   const diffCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  // --- 카메라 없이 검사 흐름을 돌리는 데모 샘플 입력 ---
+  const demoImageRef = useRef<HTMLImageElement | null>(null);
+  const demoJudgedRef = useRef(false);
+  const cleanFrameRef = useRef<ImageData | null>(null);
+  const [demoSampleId, setDemoSampleId] = useState<string>("");
 
   // --- ROI 및 인터랙션 내부 데이터 ---
   const roiRef = useRef({ x: 0, y: 0, w: 0, h: 0 });
@@ -335,9 +352,9 @@ export default function App() {
         const config = JSON.parse(savedConfig);
         if (config.passThreshold) setPassThreshold(Number(config.passThreshold));
         if (config.binaryThreshold) setBinaryThreshold(Number(config.binaryThreshold));
-        if (config.deepLearningEnabled) setDeepLearningEnabled(Boolean(config.deepLearningEnabled));
+        if (typeof config.deepLearningEnabled === "boolean") setDeepLearningEnabled(config.deepLearningEnabled);
         if (config.dlPassThreshold) setDlPassThreshold(Number(config.dlPassThreshold));
-        if (config.vlmEnabled) setVlmEnabled(Boolean(config.vlmEnabled));
+        if (typeof config.vlmEnabled === "boolean") setVlmEnabled(config.vlmEnabled);
         if (config.vlmPrompt) setVlmPrompt(config.vlmPrompt);
         if (config.vlmApiKey) setVlmApiKey(config.vlmApiKey);
         if (config.registry) setMasterList(config.registry);
@@ -531,6 +548,8 @@ export default function App() {
 
   const startCamera = async (deviceId: string) => {
     if (!videoRef.current) return;
+    demoImageRef.current = null;
+    setDemoSampleId("");
     try {
       const constraints: MediaStreamConstraints = {
         video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 480 } } : { width: { ideal: 640 }, height: { ideal: 480 } }
@@ -574,7 +593,7 @@ export default function App() {
         setIsCameraActive(true);
         // 비전 연쇄 프로세스 기동
         setupCanvasDimensions();
-        requestAnimationFrame(inspectionLoop);
+        startLoop();
       };
     } catch (err) {
       alert("카메라 장치 연결 실패. 호스트 장치 소켓 권한을 확인하세요.");
@@ -599,6 +618,8 @@ export default function App() {
   };
 
   const stopCamera = () => {
+    demoImageRef.current = null;
+    setDemoSampleId("");
     if (videoRef.current && videoRef.current.srcObject) {
       const stream = videoRef.current.srcObject as MediaStream;
       stream.getTracks().forEach(t => t.stop());
@@ -658,8 +679,29 @@ export default function App() {
   // --- 5. 실시간 비전 및 전처리 루프 ---
   const lastLoopTimeRef = useRef(performance.now());
   
+  // 프레임 입력: 데모 샘플 이미지가 있으면 그것을, 없으면 카메라 영상을 쓴다
+  const getFrameSource = (): { el: CanvasImageSource; w: number; h: number } | null => {
+    if (demoImageRef.current) return { el: demoImageRef.current, w: 640, h: 480 };
+    const v = videoRef.current;
+    if (v && v.srcObject && !v.paused && !v.ended) return { el: v, w: v.videoWidth, h: v.videoHeight };
+    return null;
+  };
+
+  // rAF 루프는 ref로 최신 렌더의 함수를 부른다. 예전에는 첫 렌더의 상태(isCameraActive=false, isInspecting=false)에
+  // 묶여 1프레임 뒤 멈추고 검사 분석도 돌지 않았다.
+  const inspectionLoopRef = useRef<() => void>(() => {});
+  const loopRunningRef = useRef(false);
+  const startLoop = () => {
+    if (loopRunningRef.current) return;
+    loopRunningRef.current = true;
+    requestAnimationFrame(() => inspectionLoopRef.current());
+  };
+
   const inspectionLoop = () => {
-    if (!videoRef.current || videoRef.current.paused || videoRef.current.ended) return;
+    if (!getFrameSource()) {
+      loopRunningRef.current = false;
+      return;
+    }
     
     const now = performance.now();
     const gap = now - lastLoopTimeRef.current;
@@ -674,14 +716,14 @@ export default function App() {
       console.error("비전 가공 프레임 에러:", e);
     }
 
-    if (isCameraActive) {
-      requestAnimationFrame(inspectionLoop);
-    }
+    requestAnimationFrame(() => inspectionLoopRef.current());
   };
+  inspectionLoopRef.current = inspectionLoop;
 
   const performRealtimeVisionProcessing = () => {
     const mainCtx = outputCanvasRef.current?.getContext("2d", { willReadFrequently: true });
-    if (!mainCtx || !outputCanvasRef.current || !videoRef.current) return;
+    const frameSource = getFrameSource();
+    if (!mainCtx || !outputCanvasRef.current || !frameSource) return;
     const outW = outputCanvasRef.current.width;
     const outH = outputCanvasRef.current.height;
 
@@ -697,14 +739,10 @@ export default function App() {
     if (!zoomCapabilities.supported && zoomLevel > 1.0) {
       mainCtx.scale(zoomLevel, zoomLevel);
     }
-    mainCtx.drawImage(
-      videoRef.current, 
-      -videoRef.current.videoWidth / 2, 
-      -videoRef.current.videoHeight / 2, 
-      videoRef.current.videoWidth, 
-      videoRef.current.videoHeight
-    );
+    mainCtx.drawImage(frameSource.el, -frameSource.w / 2, -frameSource.h / 2, frameSource.w, frameSource.h);
     mainCtx.restore();
+    // 격자·ROI 표시를 그리기 전의 깨끗한 화면. 판정과 마스터 등록은 이 화면으로 한다.
+    cleanFrameRef.current = mainCtx.getImageData(0, 0, outW, outH);
 
     // 격자가이드 라인 가시화
     if (showGrid) {
@@ -727,20 +765,22 @@ export default function App() {
     }
 
     // 2) 검사 활성화 시 정밀 분석 연쇄 기동
-    if (isInspecting && (masterMatRef.current || Object.keys(masterList).length > 0)) {
-      analyzeFrame(mainCtx);
+    // 데모 샘플은 한 장당 한 번만 판정한다(다음 샘플을 고르면 다시 판정)
+    const demoAlreadyJudged = Boolean(demoImageRef.current) && demoJudgedRef.current;
+    if (isInspecting && !demoAlreadyJudged && (masterMatRef.current || Object.keys(masterList).length > 0)) {
+      analyzeFrame(mainCtx, cleanFrameRef.current);
     } else {
       drawUserOverlay(mainCtx);
     }
   };
 
-  const analyzeFrame = (ctx2d: CanvasRenderingContext2D) => {
+  const analyzeFrame = (ctx2d: CanvasRenderingContext2D, cleanImage?: ImageData | null) => {
     const startTime = performance.now();
     const outW = outputCanvasRef.current!.width;
     const outH = outputCanvasRef.current!.height;
 
     // 1) OpenCV Mat 생성
-    const imgData = ctx2d.getImageData(0, 0, outW, outH);
+    const imgData = cleanImage ?? ctx2d.getImageData(0, 0, outW, outH);
     const src = new cv.Mat(outH, outW, cv.CV_8UC4);
     src.data.set(imgData.data);
 
@@ -878,7 +918,7 @@ export default function App() {
     const surfaceScore = Math.max(0, 100 - defectRatio * 2);
 
     const finalSimValue = Math.round(Math.min(patternScore, surfaceScore) * 10) / 10;
-    const isOK = finalSimValue >= passThreshold;
+    const isOK = cvVerdict(finalSimValue, passThreshold, detectedLocals.length);
 
     setProcessingTime(Math.round(performance.now() - startTime));
 
@@ -1006,6 +1046,7 @@ export default function App() {
     }
 
     isFrozenRef.current = true;
+    if (demoImageRef.current) demoJudgedRef.current = true;
     setIsInspecting(false); // 가공은 돌리되 판정 홀딩
 
     const updateStats = {
@@ -1031,14 +1072,14 @@ export default function App() {
       try {
         const cap64 = outputCanvasRef.current!.toDataURL("image/jpeg", 0.85);
         const vlmResult = await callVlmAIApi(cap64, vlmPrompt);
-        
-        if (vlmResult) {
-          aiReason = vlmResult.reason;
-          computedAISimilarity = vlmResult.confidence;
-          if (vlmResult.result === "NG") {
-            finalOK = false; 
-          }
-          setVlmReport(vlmResult.reason);
+        // VLM을 부르지 못하면 CV 판정을 유지하고 "VLM 미연결"을 남긴다(예전에는 무조건 NG)
+        const verdict = resolveVerdict(isOK, vlmResult);
+        aiReason = verdict.aiReason;
+        computedAISimilarity = verdict.aiConfidence;
+        finalOK = verdict.finalOK;
+        setVlmReport(verdict.aiReason);
+
+        if (vlmResult.status === "ok") {
           
           if (vlmResult.defects && vlmResult.defects.length > 0) {
             const outW = outputCanvasRef.current!.width;
@@ -1107,7 +1148,7 @@ export default function App() {
         defectSnapshotUrl = outputCanvasRef.current.toDataURL("image/jpeg", 0.90);
         outputCanvasRef.current.toBlob(async (blob) => {
           if (blob) {
-            await saveCapturedImage(blob, `DEFECT_${uniqueId}`);
+            await saveCapturedImage(blob, uniqueId, "NG");
           }
         }, "image/jpeg", 0.90);
       }
@@ -1128,7 +1169,15 @@ export default function App() {
     }
   };
 
-  const callVlmAIApi = async (base64Image: string, promptText: string) => {
+  const toVlmOutcome = (parsed: any): VlmOutcome => ({
+    status: "ok",
+    result: parsed?.result === "NG" ? "NG" : "OK",
+    reason: String(parsed?.reason ?? ""),
+    confidence: typeof parsed?.confidence === "number" ? parsed.confidence : undefined,
+    defects: Array.isArray(parsed?.defects) ? parsed.defects : [],
+  });
+
+  const callVlmAIApi = async (base64Image: string, promptText: string): Promise<VlmOutcome> => {
     if (vlmApiKey) {
       try {
         const cleanBase64 = base64Image.replace(/^data:image\/\w+;base64,/, "");
@@ -1182,7 +1231,7 @@ export default function App() {
         });
         const resJson = await response.json();
         if (resJson.candidates?.[0]?.content?.parts?.[0]?.text) {
-          return JSON.parse(resJson.candidates[0].content.parts[0].text);
+          return toVlmOutcome(JSON.parse(resJson.candidates[0].content.parts[0].text));
         }
       } catch (err) {
         console.warn("로컬 브라우저 디렉트 VLM 전송 트러블:", err);
@@ -1198,22 +1247,18 @@ export default function App() {
           prompt: promptText
         })
       });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       if (data.error) throw new Error(data.error);
-      return data;
+      return toVlmOutcome(data);
     } catch (err: any) {
-      console.error("서버 VLM 연동 에러:", err);
-      return {
-        result: "NG",
-        reason: `VLM 연동 실패: ${err.message || err}. API Key 설정 상태를 확인해 주세요.`,
-        confidence: 50,
-        defects: []
-      };
+      console.warn("서버 VLM 연동 불가:", err);
+      return { status: "unavailable", reason: `${err.message || err}` };
     }
   };
 
-  const saveCapturedImage = async (blob: Blob, code: string) => {
-    const filename = `AOI_OK_${code}.jpg`;
+  const saveCapturedImage = async (blob: Blob, code: string, kind: "OK" | "NG" = "OK") => {
+    const filename = `AOI_${kind}_${code}.jpg`;
     if (saveFolderHandle) {
       try {
         const fileHandle = await saveFolderHandle.getFileHandle(filename, { create: true });
@@ -1395,6 +1440,46 @@ export default function App() {
     morphMat.delete(); contours.delete(); hierarchy.delete();
   };
 
+  // --- 9-1. 데모 샘플 보드 입력 (카메라 없이 마스터 등록 → 검사 → 판정까지) ---
+  const startDemoSample = (sampleId: string) => {
+    const sample = demoSampleById(sampleId);
+    if (!sample) return;
+    if (videoRef.current?.srcObject) stopCamera();
+    const img = new Image();
+    img.onload = () => {
+      const canvas = outputCanvasRef.current;
+      if (!canvas) return;
+      if (canvas.width !== 640 || canvas.height !== 480) {
+        canvas.width = 640;
+        canvas.height = 480;
+      }
+      if (roiRef.current.w === 0) {
+        roiRef.current = { x: 64, y: 48, w: 512, h: 384 };
+        setRoiState({ ...roiRef.current });
+      }
+      demoImageRef.current = img;
+      demoJudgedRef.current = false;
+      stableFramesRef.current = 0;
+      continuousOkFramesRef.current = 0;
+      setContinuousOkFrames(0);
+      setDemoSampleId(sample.id);
+      setIsCameraActive(true);
+      setBarcodeValue(sample.barcode);
+      setExtractedBarcode(sample.barcode);
+      setBarcodeMatchStatus("READY");
+      setDetectedDefects([]);
+      setDefectCount(0);
+      setVlmReport("");
+      startLoop();
+    };
+    img.src = sample.svg;
+  };
+
+  const stopDemoSample = () => {
+    if (!demoImageRef.current) return;
+    stopCamera();
+  };
+
   // --- 10. 기준 정상 이미지 캡처 등록 ---
   const handleRegisterMasterClick = () => {
     if (!isCameraActive) {
@@ -1422,7 +1507,13 @@ export default function App() {
     const cropCanvas = document.createElement("canvas");
     cropCanvas.width = rw;
     cropCanvas.height = rh;
-    cropCanvas.getContext("2d")!.drawImage(outputCanvasRef.current!, rx, ry, rw, rh, 0, 0, rw, rh);
+    // 격자·ROI 테두리가 그려지기 전의 깨끗한 화면에서 잘라 낸다(테두리가 마스터에 들어가면 검사마다 테두리 차이가 결함으로 잡힌다)
+    const clean = cleanFrameRef.current;
+    if (clean && clean.width === outputCanvasRef.current!.width && clean.height === outputCanvasRef.current!.height) {
+      cropCanvas.getContext("2d")!.putImageData(clean, -rx, -ry, rx, ry, rw, rh);
+    } else {
+      cropCanvas.getContext("2d")!.drawImage(outputCanvasRef.current!, rx, ry, rw, rh, 0, 0, rw, rh);
+    }
     const dataURL = cropCanvas.toDataURL("image/png");
 
     const tempMat = cv.imread(cropCanvas);
@@ -1682,7 +1773,7 @@ export default function App() {
           </div>
         </div>
 
-        <div className={`flex items-center gap-4 text-xs font-mono transition-all ${t.subtext}`}>
+        <div className={`flex items-center gap-4 text-xs font-mono whitespace-nowrap min-w-0 overflow-x-auto transition-all ${t.subtext}`}>
           {/* 1순위: 결함 유형별 파레토 분석 대시보드 버튼 */}
           <button
             onClick={() => setShowParetoModal(true)}
@@ -1839,6 +1930,15 @@ export default function App() {
           phoneDeviceName={phoneDeviceName}
           isUsingPhoneStream={isUsingPhoneStream}
           setIsUsingPhoneStream={setIsUsingPhoneStream}
+          demoPanel={
+            <DemoSamplePanel
+              theme={theme}
+              t={t}
+              activeSampleId={demoSampleId}
+              onSelectSample={startDemoSample}
+              onStop={stopDemoSample}
+            />
+          }
         />
 
         <CenterPanel
