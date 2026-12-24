@@ -83,11 +83,20 @@ await judge("golden", "standard", false, historyBeforeStart);
 for (const id of ["ok-light", "def-bridge", "def-missing", "def-tilt", "def-scratch", "def-crack", "def-contamination"]) {
   await judge(id, "standard");
 }
+// 운영 모드(검사 중)에는 감도 프리셋이 잠긴다 → 검사를 멈추고 바꾼 뒤 다시 시작한다
+const stopBtn = page.getByRole("button", { name: "검사 임시 중지" });
+if (!(await stopBtn.isVisible())) throw new Error("판정 뒤 검사가 계속 진행 중이 아닙니다");
+if (!(await page.getByRole("button", { name: "정밀 검사" }).isDisabled())) throw new Error("검사 중인데 프리셋 버튼이 잠기지 않았습니다");
+async function changePreset(name) {
+  if (await stopBtn.isVisible()) await stopBtn.click();
+  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: /검사 개시/ }).click();
+}
 // 정밀 모드: 이진화 35 · 컷오프 97
-await page.getByRole("button", { name: "정밀 검사" }).click();
+await changePreset("정밀 검사");
 for (const id of ["ok-light", "def-crack", "def-contamination"]) await judge(id, "precision");
 // 고속 모드: 이진화 65 · 컷오프 90
-await page.getByRole("button", { name: "고속 검사" }).click();
+await changePreset("고속 검사");
 for (const id of ["ok-light", "def-bridge"]) await judge(id, "speed");
 
 const { stats } = await latest();

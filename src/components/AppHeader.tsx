@@ -14,6 +14,7 @@ interface AppHeaderProps {
   activeView: ActiveView;
   inputLabel: string;
   presetText: string;
+  modeText: string;
   engine: { tone: "ok" | "wait"; text: string; detail: string };
   defectCount: number;
   unclassified: number;
@@ -30,7 +31,7 @@ interface AppHeaderProps {
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
-  theme, t, activeView, inputLabel, presetText, engine, defectCount, unclassified,
+  theme, t, activeView, inputLabel, presetText, modeText, engine, defectCount, unclassified,
   isSoundAlertEnabled, phoneConnected, phoneDeviceName,
   onOpenPareto, onOpenKnowledge, onOpenPlaybook, onToggleSound, onOpenPhone, onThemeChange, onExportHtml,
 }) => {
@@ -66,7 +67,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             AOI-Vision Inspection
           </h1>
           <p data-testid="header-context" className={`text-[11px] whitespace-nowrap ${t.headerDesc}`}>
-            {inputLabel} · {presetText}
+            {inputLabel} · {presetText} · <span data-testid="run-mode" className={modeText.startsWith("운영") ? "font-bold text-emerald-500" : ""}>{modeText}</span>
           </p>
         </div>
       </div>

@@ -24,7 +24,7 @@ import { DefectKnowledgeBaseModal } from "./components/DefectKnowledgeBaseModal"
 import { DefectParetoModal } from "./components/DefectParetoModal";
 import { mergeSettings, saveSettingsPatch } from "./utils/settingsStore";
 import { OK_FRAMES_TO_PASS } from "./utils/liveVerdict";
-import { inputSourceLabel, presetLabel, engineStatus, unclassifiedCount } from "./utils/headerStatus";
+import { inputSourceLabel, presetLabel, engineStatus, unclassifiedCount, modeLabel } from "./utils/headerStatus";
 import { UNCLASSIFIED_DEFECT } from "./utils/defectTypes";
 import { AppHeader } from "./components/AppHeader";
 
@@ -1769,6 +1769,7 @@ export default function App() {
         return;
       }
       setIsInspecting(true);
+      setDrawingMode("none"); // 운영 모드에서는 ROI 그리기를 끈다
       isFrozenRef.current = false;
       stableFramesRef.current = 0;
       continuousOkFramesRef.current = 0;
@@ -1867,6 +1868,7 @@ export default function App() {
         activeView={showParetoModal ? "pareto" : showDefectKnowledgeBaseModal ? "knowledge" : "inspect"}
         inputLabel={inputSourceLabel({ demoSampleId, isUsingPhoneStream, isCameraActive })}
         presetText={presetLabel(currentPreset)}
+        modeText={modeLabel(isInspecting)}
         engine={engineStatus({ cvReady: isLoaderReady, dlReady: isDlLoaded, fps, latencyMs: processingTime })}
         defectCount={defectList.length}
         unclassified={unclassifiedCount(defectList, UNCLASSIFIED_DEFECT)}
@@ -1964,6 +1966,7 @@ export default function App() {
           applyPreset={applyPreset}
           deepLearningEnabled={deepLearningEnabled}
           vlmEnabled={vlmEnabled}
+          settingsLocked={isInspecting}
         />
 
         <RightPanel

@@ -23,6 +23,8 @@ interface CenterPanelProps {
   applyPreset: (preset: "precision" | "standard" | "speed") => void;
   deepLearningEnabled: boolean;
   vlmEnabled: boolean;
+  /** 검사 중(운영 모드)에는 감도·ROI 설정을 잠근다 */
+  settingsLocked: boolean;
 }
 
 export const CenterPanel: React.FC<CenterPanelProps> = ({
@@ -46,6 +48,7 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
   applyPreset,
   deepLearningEnabled,
   vlmEnabled,
+  settingsLocked,
 }) => {
   return (
     <div className={`flex-1 min-h-[70vh] lg:min-h-0 p-5 flex flex-col justify-between overflow-hidden transition-all ${t.screenBg}`}>
@@ -55,7 +58,8 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
           <div className="flex gap-2">
             <button 
               onClick={() => setDrawingMode(drawingMode === "rect" ? "none" : "rect")}
-              className={`px-3 py-1 rounded text-[11px] font-medium border transition-all cursor-pointer ${
+              disabled={settingsLocked}
+              className={`px-3 py-1 rounded text-[11px] font-medium border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 drawingMode === "rect" ? "bg-blue-600 border-blue-500 text-white shadow-sm" : t.btnGray
               }`}
             >
@@ -63,7 +67,8 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
             </button>
             <button 
               onClick={() => setDrawingMode(drawingMode === "auto" ? "none" : "auto")}
-              className={`px-3 py-1 rounded text-[11px] font-medium border transition-all cursor-pointer ${
+              disabled={settingsLocked}
+              className={`px-3 py-1 rounded text-[11px] font-medium border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 drawingMode === "auto" ? "bg-purple-600 border-purple-500 text-white shadow-sm" : t.btnGray
               }`}
             >
@@ -128,7 +133,8 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
             {/* 정밀 모드 버튼 */}
             <button
               onClick={() => applyPreset("precision")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              disabled={settingsLocked}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 currentPreset === "precision"
                   ? "bg-purple-600 text-white shadow-md shadow-purple-500/25 border border-purple-400"
                   : theme === "light"
@@ -143,7 +149,8 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
             {/* 일반 모드 버튼 */}
             <button
               onClick={() => applyPreset("standard")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              disabled={settingsLocked}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 currentPreset === "standard"
                   ? "bg-blue-600 text-white shadow-md shadow-blue-500/25 border border-blue-400"
                   : theme === "light"
@@ -158,7 +165,8 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
             {/* 고속 모드 버튼 */}
             <button
               onClick={() => applyPreset("speed")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              disabled={settingsLocked}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 currentPreset === "speed"
                   ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/25 border border-emerald-400"
                   : theme === "light"
@@ -171,6 +179,12 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
             </button>
           </div>
         </div>
+
+        {settingsLocked && (
+          <p data-testid="settings-locked" className="text-[11px] font-semibold text-amber-500">
+            🔒 검사 중에는 감도·ROI 설정이 잠깁니다. 바꾸려면 "검사 임시 중지"를 누르세요.
+          </p>
+        )}
 
         {/* 2. 전처리 캔버스 및 미세 파라미터 제어 */}
         <div className="flex items-center gap-4">
@@ -198,7 +212,8 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
                 max="180" 
                 value={binaryThreshold} 
                 onChange={(e) => setBinaryThreshold(Number(e.target.value))}
-                className="w-full accent-blue-500 bg-[#1e1e2d] h-1.5 rounded cursor-pointer" 
+                disabled={settingsLocked}
+                className="w-full accent-blue-500 bg-[#1e1e2d] h-1.5 rounded cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" 
               />
               <div className="flex justify-between text-[9px] text-[#717182] font-mono">
                 <span>민감(35)</span>
@@ -217,7 +232,8 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
                   max="100" 
                   value={passThreshold} 
                   onChange={(e) => setPassThreshold(Number(e.target.value))}
-                  className="w-8 bg-transparent text-center focus:outline-none text-xs" 
+                disabled={settingsLocked}
+                  className="w-8 bg-transparent text-center focus:outline-none text-xs disabled:opacity-40" 
                 />
                 <span className="text-xs text-blue-400">%</span>
               </div>

@@ -166,7 +166,7 @@ export const PLAYBOOKS: Playbook[] = [
             setup: "같은 크랙 보드를 일반 프리셋과 정밀 프리셋(이진화 35 · 컷오프 97%)으로 차례로 검사합니다.",
             steps: [
               "일반 프리셋으로 DEF-05 크랙을 검사하고 판정을 봅니다.",
-              "검사 감도 프리셋 › 정밀 검사로 바꿉니다.",
+              "검사 임시 중지를 누른 뒤 검사 감도 프리셋 › 정밀 검사로 바꿉니다(검사 중에는 설정이 잠깁니다).",
               "데모 열기로 같은 보드를 정밀 프리셋으로 다시 검사합니다.",
             ],
             figures: { standardVerdict: "OK", precisionVerdict: "NG", precisionBlobs: "1", standardThreshold: "50", precisionThreshold: "35" },
