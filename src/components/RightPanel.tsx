@@ -3,12 +3,14 @@ import { Cpu, Key, FileSpreadsheet, Download, Square, Play } from "lucide-react"
 import { InspectionHistory, ThemeStyles } from "../types";
 import { SimilarityTrendChart } from "./SimilarityTrendChart";
 import { HistoryLogItem } from "./HistoryLogItem";
+import { liveVerdict } from "../utils/liveVerdict";
 
 interface RightPanelProps {
   theme: "dark" | "light";
   t: ThemeStyles;
   isInspecting: boolean;
   continuousOkFrames: number;
+  lastFrameOk: boolean | null;
   simHistory: number[];
   vlmEnabled: boolean;
   setVlmEnabled: (v: boolean) => void;
@@ -34,6 +36,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   t,
   isInspecting,
   continuousOkFrames,
+  lastFrameOk,
   simHistory,
   vlmEnabled,
   setVlmEnabled,
@@ -53,6 +56,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   triggerExportExcel,
   triggerExportStandaloneHTML,
 }) => {
+  const verdict = liveVerdict(isInspecting, lastFrameOk, continuousOkFrames);
   return (
     <div className={`w-[420px] p-4 flex flex-col gap-4 overflow-y-auto shrink-0 transition-all ${t.panelBg}`} style={{ borderLeftWidth: "1px", borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
       
@@ -63,13 +67,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         <div className="grid grid-cols-2 gap-3">
           {/* 대형 LED */}
           <div className={`p-4 rounded-2xl flex flex-col items-center justify-center border text-center transition-all ${
-            !isInspecting ? (theme === "light" ? "bg-slate-50 border-slate-200 text-slate-400" : "bg-[#11111a] border-[#212130] text-[#7c7c8c]") :
-            continuousOkFrames >= 20 ? "bg-[#0b2416] border-emerald-500/30 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.15)]" :
+            verdict.tone === "idle" ? (theme === "light" ? "bg-slate-50 border-slate-200 text-slate-400" : "bg-[#11111a] border-[#212130] text-[#7c7c8c]") :
+            verdict.tone === "ok" ? "bg-[#0b2416] border-emerald-500/30 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.15)]" :
+            verdict.tone === "pending" ? "bg-[#241d0b] border-amber-500/30 text-amber-400" :
             "bg-[#251010] border-red-500/30 text-red-500 shadow-[0_0_15px_rgba(239,68,68,0.15)]"
           }`}>
             <span className="text-[10px] font-mono uppercase tracking-widest text-[#8e8e9f]">현재 판정</span>
             <span className="text-xl font-bold mt-1.5 font-mono">
-              {!isInspecting ? "STATIC" : continuousOkFrames >= 20 ? "PASS (OK)" : "FAIL (NG)"}
+              {verdict.label}
             </span>
           </div>
 
@@ -79,7 +84,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             <span className={`text-2xl font-bold mt-1 font-mono ${
               continuousOkFrames >= 20 ? "text-emerald-400" : "text-amber-500"
             }`}>
-              {isInspecting && simHistory.length > 0 ? `${simHistory[simHistory.length - 1]}%` : "0%"}
+              {isInspecting && lastFrameOk === null ? "—" : isInspecting && simHistory.length > 0 ? `${simHistory[simHistory.length - 1]}%` : "0%"}
             </span>
           </div>
         </div>
