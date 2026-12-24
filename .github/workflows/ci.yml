@@ -72,12 +72,25 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # 병합이 연달아 들어오면 배포가 동시에 돌아 먼저 병합한 빌드가 나중에 끝나며 최신본을 덮을 수 있다.
+    # 배포는 한 번에 하나만 돌리고, main 맨 끝 커밋이 아니면 올리지 않는다.
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
     steps:
+      - name: main 최신 커밋인지 확인
+        id: latest
+        run: |
+          head=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)
+          echo "main=$head this=${{ github.sha }}"
+          if [ "$head" = "${{ github.sha }}" ]; then echo "is_latest=true" >> "$GITHUB_OUTPUT"; else echo "is_latest=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/download-artifact@v4
+        if: steps.latest.outputs.is_latest == 'true'
         with:
           name: dist
           path: dist
       - uses: peaceiris/actions-gh-pages@v4
+        if: steps.latest.outputs.is_latest == 'true'
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
