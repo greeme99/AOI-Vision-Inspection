@@ -38,7 +38,9 @@ export const SmartphoneBridgeModal: React.FC<SmartphoneBridgeModalProps> = ({
 
   // 현재 브라우저 URL 기반 모바일 전용 링크 구성
   const currentOrigin = typeof window !== "undefined" ? window.location.origin : "";
-  const mobileLink = `${currentOrigin}/?mode=mobile_node&session=${encodeURIComponent(sessionId)}`;
+  // GitHub Pages처럼 하위 경로(/AOI-Vision-Inspection/)에 배포돼도 같은 앱으로 열리게 경로를 유지한다
+  const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
+  const mobileLink = `${currentOrigin}${currentPath}?mode=mobile_node&session=${encodeURIComponent(sessionId)}`;
   const qrImageSrc = generateQRCodeSVG(mobileLink, 220);
 
   const handleCopyLink = () => {

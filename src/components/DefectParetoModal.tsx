@@ -26,6 +26,7 @@ import {
   Cell
 } from "recharts";
 import { DefectRecord, InspectionHistory, ThemeStyles } from "../types";
+import { buildParetoData } from "../utils/pareto";
 
 interface DefectParetoModalProps {
   isOpen: boolean;
@@ -36,14 +37,6 @@ interface DefectParetoModalProps {
   t: ThemeStyles;
 }
 
-interface ParetoDataPoint {
-  category: string;
-  count: number;
-  percentage: number;
-  cumulativePercentage: number;
-  cumulativeCount: number;
-  isVitalFew: boolean; // 80% 이내 주요 결함
-}
 
 const BAR_COLORS = [
   "#ef4444", // red-500
@@ -64,66 +57,11 @@ export const DefectParetoModal: React.FC<DefectParetoModalProps> = ({
   theme,
   t,
 }) => {
-  // 파레토 데이터 집계 및 계산
-  const paretoData: ParetoDataPoint[] = useMemo(() => {
-    const counts: Record<string, number> = {};
-
-    // 1. defectList에서 추출
-    defectList.forEach((d) => {
-      const type = d.defectType || "기타 결함";
-      counts[type] = (counts[type] || 0) + 1;
-    });
-
-    // 2. defectList가 적을 경우 historyList의 NG 레코드도 보완 추출
-    historyList.forEach((h) => {
-      if (h.result === "NG") {
-        if (h.defectLabels && h.defectLabels.length > 0) {
-          h.defectLabels.forEach((lbl) => {
-            if (!defectList.some((d) => d.id === h.id)) {
-              counts[lbl] = (counts[lbl] || 0) + 1;
-            }
-          });
-        } else if (h.reason && !defectList.some((d) => d.id === h.id)) {
-          let cat = "기타 결함";
-          if (h.reason.includes("스크래치") || h.reason.includes("흠집")) cat = "표면 스크래치";
-          else if (h.reason.includes("나사") || h.reason.includes("체결")) cat = "나사/체결 누락";
-          else if (h.reason.includes("틈새") || h.reason.includes("유격")) cat = "틈새/유격 뒤틀림";
-          else if (h.reason.includes("크랙") || h.reason.includes("파손")) cat = "외관 크랙/파손";
-          else if (h.reason.includes("이물") || h.reason.includes("오염")) cat = "이물/오염 부착";
-          counts[cat] = (counts[cat] || 0) + 1;
-        }
-      }
-    });
-
-    // 기본 예시 데이터 보완 (데이터가 없을 때 시각적 구조 제공용)
-    if (Object.keys(counts).length === 0) {
-      counts["표면 스크래치"] = 12;
-      counts["나사/체결 누락"] = 7;
-      counts["틈새/유격 뒤틀림"] = 4;
-      counts["사출 버/미성형"] = 2;
-      counts["이물/오염 부착"] = 1;
-    }
-
-    const totalCount = Object.values(counts).reduce((sum, c) => sum + c, 0);
-
-    // 내림차순 정렬
-    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-
-    let runningSum = 0;
-    return sorted.map(([category, count]) => {
-      runningSum += count;
-      const cumulativePercentage = Math.round((runningSum / totalCount) * 1000) / 10;
-      const percentage = Math.round((count / totalCount) * 1000) / 10;
-      return {
-        category,
-        count,
-        percentage,
-        cumulativePercentage,
-        cumulativeCount: runningSum,
-        isVitalFew: cumulativePercentage <= 82, // 80% 컷오프
-      };
-    });
-  }, [defectList, historyList]);
+  // 파레토 데이터 집계 및 계산 (DB 등록 건과 같은 검사의 NG 이력은 한 번만 센다)
+  const { data: paretoData, isExample } = useMemo(
+    () => buildParetoData(defectList, historyList),
+    [defectList, historyList]
+  );
 
   if (!isOpen) return null;
 
@@ -173,6 +111,11 @@ export const DefectParetoModal: React.FC<DefectParetoModalProps> = ({
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-mono font-bold border border-red-500/30">
                   총 {totalDefectCount}건 분석
                 </span>
+                {isExample && (
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-500/20 text-slate-400 font-bold border border-slate-500/30">
+                    예시 데이터 (등록된 불량 없음)
+                  </span>
+                )}
               </h2>
               <p className="text-xs text-[#8e8e9f]">
                 발생 빈도가 높은 핵심 결함 상위 20%를 식별하여 공정 불량의 80%를 사전에 집중 개선합니다.

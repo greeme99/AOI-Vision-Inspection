@@ -5,7 +5,7 @@ export function exportStandaloneHTML(
   stats: { total: number; ok: number; ng: number },
   passThreshold: number,
   binaryThreshold: number,
-  vlmApiKey: string,
+  _vlmApiKey: string, // 보안: 내보낸 HTML 파일에 API 키를 넣지 않는다(파일이 공유되면 키가 함께 새어 나간다)
   vlmPrompt: string
 ) {
   const rawRegistryStr = JSON.stringify(masterList, null, 2);
@@ -68,7 +68,7 @@ export function exportStandaloneHTML(
 
                 <div class="flex flex-col gap-2 p-3 bg-[#1a1a26] border border-[#2c2c3e] rounded-xl">
                     <span class="text-xs font-bold text-purple-400">🧠 VLM AI 검사 설정</span>
-                    <input type="password" id="local-vlm-key" placeholder="개인 Gemini API Key" class="w-full text-xs font-mono bg-[#0c0c12] border border-[#444] rounded p-2 text-white" value="${vlmApiKey}">
+                    <input type="password" id="local-vlm-key" placeholder="개인 Gemini API Key" class="w-full text-xs font-mono bg-[#0c0c12] border border-[#444] rounded p-2 text-white" value="">
                     <textarea id="local-vlm-prompt" rows="3" class="w-full text-xs bg-[#0c0c12] border border-[#444] rounded p-2 text-[#ccc] mt-1">${vlmPrompt}</textarea>
                 </div>
 

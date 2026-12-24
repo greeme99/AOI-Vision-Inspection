@@ -1,4 +1,4 @@
-import { DefectRecord, InspectionHistory, MasterItem } from "../types";
+import type { DefectRecord, InspectionHistory } from "../types.ts";
 
 /**
  * 테스트 시나리오용 기준 골든 마스터(Golden Master) SVG 데이터 URL
@@ -19,43 +19,43 @@ export const SAMPLE_GOLDEN_MASTER_SVG = `data:image/svg+xml;utf8,<svg xmlns="htt
   <path d="M 440 150 L 440 330" stroke="%23c5a059" stroke-width="2" fill="none" opacity="0.7"/>
 
   <!-- 메인 MCU 칩 (U1: QFP-64) -->
-  <rect x="250" y="170" width="140" height="140" rx="8" fill="%231e1e24" stroke="%23silver" stroke-width="2"/>
+  <rect x="250" y="170" width="140" height="140" rx="8" fill="%231e1e24" stroke="silver" stroke-width="2"/>
   <circle cx="270" cy="190" r="4" fill="%23ffffff" />
   <text x="320" y="245" font-family="monospace" font-size="14" font-weight="bold" fill="%23e0e0e0" text-anchor="middle">ARM-Cortex-M4</text>
   <text x="320" y="265" font-family="monospace" font-size="10" fill="%23888888" text-anchor="middle">STM32F407VGT6</text>
   
   <!-- MCU 핀 (Pins) -->
   <!-- Top/Bottom Pins -->
-  <line x1="270" y1="155" x2="270" y2="170" stroke="%23silver" stroke-width="4"/>
-  <line x1="290" y1="155" x2="290" y2="170" stroke="%23silver" stroke-width="4"/>
-  <line x1="310" y1="155" x2="310" y2="170" stroke="%23silver" stroke-width="4"/>
-  <line x1="330" y1="155" x2="330" y2="170" stroke="%23silver" stroke-width="4"/>
-  <line x1="350" y1="155" x2="350" y2="170" stroke="%23silver" stroke-width="4"/>
-  <line x1="370" y1="155" x2="370" y2="170" stroke="%23silver" stroke-width="4"/>
+  <line x1="270" y1="155" x2="270" y2="170" stroke="silver" stroke-width="4"/>
+  <line x1="290" y1="155" x2="290" y2="170" stroke="silver" stroke-width="4"/>
+  <line x1="310" y1="155" x2="310" y2="170" stroke="silver" stroke-width="4"/>
+  <line x1="330" y1="155" x2="330" y2="170" stroke="silver" stroke-width="4"/>
+  <line x1="350" y1="155" x2="350" y2="170" stroke="silver" stroke-width="4"/>
+  <line x1="370" y1="155" x2="370" y2="170" stroke="silver" stroke-width="4"/>
   
-  <line x1="270" y1="310" x2="270" y2="325" stroke="%23silver" stroke-width="4"/>
-  <line x1="290" y1="310" x2="290" y2="325" stroke="%23silver" stroke-width="4"/>
-  <line x1="310" y1="310" x2="310" y2="325" stroke="%23silver" stroke-width="4"/>
-  <line x1="330" y1="310" x2="330" y2="325" stroke="%23silver" stroke-width="4"/>
-  <line x1="350" y1="310" x2="350" y2="325" stroke="%23silver" stroke-width="4"/>
-  <line x1="370" y1="310" x2="370" y2="325" stroke="%23silver" stroke-width="4"/>
+  <line x1="270" y1="310" x2="270" y2="325" stroke="silver" stroke-width="4"/>
+  <line x1="290" y1="310" x2="290" y2="325" stroke="silver" stroke-width="4"/>
+  <line x1="310" y1="310" x2="310" y2="325" stroke="silver" stroke-width="4"/>
+  <line x1="330" y1="310" x2="330" y2="325" stroke="silver" stroke-width="4"/>
+  <line x1="350" y1="310" x2="350" y2="325" stroke="silver" stroke-width="4"/>
+  <line x1="370" y1="310" x2="370" y2="325" stroke="silver" stroke-width="4"/>
 
   <!-- SMT 칩 저항 & 커패시터 군 (R1~R4, C1~C4) -->
-  <rect x="120" y="160" width="30" height="15" fill="%23222" stroke="%23silver" stroke-width="3"/>
+  <rect x="120" y="160" width="30" height="15" fill="%23222" stroke="silver" stroke-width="3"/>
   <text x="135" y="152" font-family="sans-serif" font-size="9" fill="%23fff" text-anchor="middle">R1(10k)</text>
-  <rect x="120" y="200" width="30" height="15" fill="%23222" stroke="%23silver" stroke-width="3"/>
+  <rect x="120" y="200" width="30" height="15" fill="%23222" stroke="silver" stroke-width="3"/>
   <text x="135" y="192" font-family="sans-serif" font-size="9" fill="%23fff" text-anchor="middle">R2(4.7k)</text>
-  <rect x="120" y="240" width="30" height="15" fill="%238d6e63" stroke="%23silver" stroke-width="3"/>
+  <rect x="120" y="240" width="30" height="15" fill="%238d6e63" stroke="silver" stroke-width="3"/>
   <text x="135" y="232" font-family="sans-serif" font-size="9" fill="%23fff" text-anchor="middle">C1(100nF)</text>
-  <rect x="120" y="280" width="30" height="15" fill="%238d6e63" stroke="%23silver" stroke-width="3"/>
+  <rect x="120" y="280" width="30" height="15" fill="%238d6e63" stroke="silver" stroke-width="3"/>
   <text x="135" y="272" font-family="sans-serif" font-size="9" fill="%23fff" text-anchor="middle">C2(10uF)</text>
 
   <!-- 파워 레귤레이터 (U2: SOT-223) -->
-  <rect x="470" y="160" width="45" height="35" rx="3" fill="%23333" stroke="%23silver" stroke-width="2"/>
-  <rect x="485" y="148" width="15" height="12" fill="%23silver"/>
-  <rect x="475" y="195" width="8" height="12" fill="%23silver"/>
-  <rect x="488" y="195" width="8" height="12" fill="%23silver"/>
-  <rect x="501" y="195" width="8" height="12" fill="%23silver"/>
+  <rect x="470" y="160" width="45" height="35" rx="3" fill="%23333" stroke="silver" stroke-width="2"/>
+  <rect x="485" y="148" width="15" height="12" fill="silver"/>
+  <rect x="475" y="195" width="8" height="12" fill="silver"/>
+  <rect x="488" y="195" width="8" height="12" fill="silver"/>
+  <rect x="501" y="195" width="8" height="12" fill="silver"/>
   <text x="492" y="182" font-family="sans-serif" font-size="9" fill="%23fff" text-anchor="middle">AMS1117</text>
 
   <!-- 크리스탈 발진기 (Y1: 16MHz) -->
@@ -90,7 +90,7 @@ export function generateDefectSvg(defectType: string, description: string): stri
     defectGraphic = `
       <!-- U1 핀 사이 솔더 브릿지 쇼트 결함 -->
       <circle cx="300" cy="162" r="9" fill="%23e53935" opacity="0.85" />
-      <polygon points="290,160 310,160 300,165" fill="%23silver" stroke="%23e53935" stroke-width="2"/>
+      <polygon points="290,160 310,160 300,165" fill="silver" stroke="%23e53935" stroke-width="2"/>
       <rect x="280" y="145" width="40" height="35" fill="none" stroke="%23e53935" stroke-width="2" stroke-dasharray="3,3"/>
       <text x="300" y="140" font-family="sans-serif" font-size="10" font-weight="bold" fill="%23e53935" text-anchor="middle">DEFECT: Solder Bridge</text>
     `;
@@ -314,7 +314,7 @@ export const SCENARIO_DEFECT_KNOWLEDGE_SEED: DefectRecord[] = [
 ];
 
 /**
- * 파레토 및 E2E 테스트 검증용 20건 검사 이력 데이터셋 (OK 12건, NG 8건)
+ * 파레토 및 E2E 테스트 검증용 20건 검사 이력 데이터셋 (OK 10건, NG 10건)
  */
 export const SCENARIO_INSPECTION_HISTORY_SEED: InspectionHistory[] = [
   {

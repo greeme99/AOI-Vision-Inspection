@@ -1,4 +1,4 @@
-import { DefectRecord } from "../types";
+import type { DefectRecord } from "../types.ts";
 
 /**
  * 누적된 불량 DB 기록들을 분석하여 Gemini VLM을 위한 In-Context Few-Shot 학습 가이드라인 프롬프트를 생성합니다.
@@ -63,4 +63,9 @@ export function exportDefectDbJson(defectList: DefectRecord[]) {
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
+}
+
+/** AI 학습을 실행하면 지금 DB에 있는 불량 기록 전부가 프롬프트에 반영된 것으로 표시한다. */
+export function markAllLearned(defectList: DefectRecord[]): DefectRecord[] {
+  return defectList.map((d) => (d.isLearned ? d : { ...d, isLearned: true }));
 }

@@ -34,6 +34,7 @@ interface LeftPanelProps {
   phoneDeviceName?: string;
   isUsingPhoneStream: boolean;
   setIsUsingPhoneStream: (val: boolean) => void;
+  demoPanel?: React.ReactNode;
 }
 
 export const LeftPanel: React.FC<LeftPanelProps> = ({
@@ -68,9 +69,13 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   phoneDeviceName,
   isUsingPhoneStream,
   setIsUsingPhoneStream,
+  demoPanel,
 }) => {
   return (
     <div className={`w-[340px] p-4 flex flex-col gap-5 overflow-y-auto overflow-x-hidden shrink-0 transition-all ${t.panelBg}`}>
+      {/* 카메라 없이 검사 흐름을 돌리는 데모 샘플 입력 */}
+      {demoPanel}
+
       {/* 개발 전용: 스마트폰 무선 연동 브릿지 배너 */}
       <div className={`p-3 rounded-xl border transition-all ${
         phoneConnected 
