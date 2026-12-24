@@ -312,6 +312,8 @@ export default function App() {
   const stableFramesRef = useRef(0);
   const continuousOkFramesRef = useRef(0);
   const [continuousOkFrames, setContinuousOkFrames] = useState(0);
+  // 지금 프레임의 CV 판정(null: 입력을 바꾼 뒤 아직 판정한 프레임이 없음)
+  const [lastFrameOk, setLastFrameOk] = useState<boolean | null>(null);
   const isFrozenRef = useRef(false);
   const trackingPointRef = useRef({ x: 0, y: 0, found: false });
 
@@ -944,6 +946,7 @@ export default function App() {
       continuousOkFramesRef.current = 0;
     }
     setContinuousOkFrames(continuousOkFramesRef.current);
+    setLastFrameOk(isOK);
 
     // 전사적 판정 확고화
     if (stableFramesRef.current >= 5) {
@@ -1457,6 +1460,9 @@ export default function App() {
     const sample = demoSampleById(sampleId);
     if (!sample) return;
     if (videoRef.current?.srcObject) stopCamera();
+    // 새 샘플 이미지가 뜨기 전까지 이전 보드를 계속 판정해 그 결과(FAIL 등)가 보이지 않게 입력을 먼저 비운다
+    demoImageRef.current = null;
+    setLastFrameOk(null);
     const img = new Image();
     img.onload = () => {
       const canvas = outputCanvasRef.current;
@@ -1474,6 +1480,7 @@ export default function App() {
       stableFramesRef.current = 0;
       continuousOkFramesRef.current = 0;
       setContinuousOkFrames(0);
+      setLastFrameOk(null);
       setDemoSampleId(sample.id);
       setIsCameraActive(true);
       setBarcodeValue(sample.barcode);
@@ -1614,6 +1621,7 @@ export default function App() {
     stableFramesRef.current = 0;
     continuousOkFramesRef.current = 0;
     setContinuousOkFrames(0);
+    setLastFrameOk(null);
     setIsInspecting(true);
     startDemoSample(demo.sampleId);
   };
@@ -1761,6 +1769,7 @@ export default function App() {
       stableFramesRef.current = 0;
       continuousOkFramesRef.current = 0;
       setContinuousOkFrames(0);
+      setLastFrameOk(null);
     } else {
       setIsInspecting(false);
       isFrozenRef.current = false;
@@ -2073,6 +2082,7 @@ export default function App() {
           t={t}
           isInspecting={isInspecting}
           continuousOkFrames={continuousOkFrames}
+          lastFrameOk={lastFrameOk}
           simHistory={simHistory}
           vlmEnabled={vlmEnabled}
           setVlmEnabled={setVlmEnabled}
