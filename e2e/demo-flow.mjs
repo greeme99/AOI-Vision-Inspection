@@ -97,6 +97,7 @@ for (const id of ["ok-light", "def-bridge", "def-missing", "def-tilt", "def-scra
 // 운영 모드(검사 중)에는 감도 프리셋이 잠긴다 → 검사를 멈추고 바꾼 뒤 다시 시작한다
 const stopBtn = page.getByRole("button", { name: "검사 임시 중지" });
 if (!(await stopBtn.isVisible())) throw new Error("판정 뒤 검사가 계속 진행 중이 아닙니다");
+await openDrawer("감도·ROI 레시피"); // 접근성 트리에서 찾으려면 서랍이 열려 있어야 한다
 if (!(await page.getByRole("button", { name: "정밀 검사" }).isDisabled())) throw new Error("검사 중인데 프리셋 버튼이 잠기지 않았습니다");
 async function changePreset(name) {
   if (await stopBtn.isVisible()) await stopBtn.click();
