@@ -186,9 +186,9 @@ for (const s of allScenarios()) {
   await page.getByRole("button", { name: /검사 개시/ }).click();
   // 3단계: 검사 중(운영 모드)에는 감도·ROI 잠금, 헤더에 모드 표시
   check("운영모드", "헤더 모드 표시", (await page.getByTestId("run-mode").innerText()).trim(), "운영 중 · 설정 잠김");
-  await openDrawer("감도·ROI 레시피");
-  check("운영모드", "프리셋 잠김", String(await page.getByRole("button", { name: "고속 검사" }).isDisabled()), "true");
-  check("운영모드", "ROI 그리기 잠김", String(await page.getByRole("button", { name: "사각형 그리기" }).isDisabled()), "true");
+  // 골든은 곧 OK 판정으로 검사가 멈추므로, 서랍을 열지 않고(CSS 선택자는 숨긴 요소도 찾는다) 바로 확인한다
+  check("운영모드", "ROI 그리기 잠김", String(await page.locator("button", { hasText: "사각형 그리기" }).isDisabled()), "true");
+  check("운영모드", "프리셋 잠김", String(await page.locator("button", { hasText: "고속 검사" }).isDisabled()), "true");
   const judged = await page
     .waitForFunction((k: number) => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []).length > k, n, { timeout: 20_000 })
     .then(() => true, () => false);
