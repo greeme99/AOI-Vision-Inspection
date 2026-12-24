@@ -29,3 +29,12 @@ export function inputShortLabel(s: { demoSampleId: string; isUsingPhoneStream: b
   if (s.isCameraActive) return "카메라";
   return "없음";
 }
+
+export type StationTab = "judge" | "trend" | "ai";
+
+/** 플레이북 화면 경로가 가리키는 요소가 들어 있는 판정 스테이션 탭 */
+export function tabForTarget(target: PlaybookTarget): StationTab | null {
+  if (target === "verdict" || target === "log") return "judge";
+  if (target === "vlm") return "ai";
+  return null;
+}
