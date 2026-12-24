@@ -30,7 +30,7 @@ import { AppHeader } from "./components/AppHeader";
 import { AppSidebar } from "./components/AppSidebar";
 import { SideDrawer } from "./components/SideDrawer";
 import { InspectionToolbar } from "./components/InspectionToolbar";
-import { type DrawerId, DRAWER_TITLE, toggleDrawer, drawerForTarget, inputShortLabel } from "./utils/layoutNav";
+import { type DrawerId, type StationTab, DRAWER_TITLE, toggleDrawer, drawerForTarget, tabForTarget, inputShortLabel } from "./utils/layoutNav";
 
 // 글로벌 브라우저 전역 객체 타이핑 선언
 const cv = (window as any).cv;
@@ -178,6 +178,8 @@ export default function App() {
   const [showParetoModal, setShowParetoModal] = useState(false);
   // 사이드 서랍: 처음에는 입력 소스를 열어 둔다(검사 전 가장 먼저 고르는 것)
   const [openDrawer, setOpenDrawer] = useState<DrawerId | null>("input");
+  // 판정 스테이션 탭: 판정(기본) / 추이 / AI 검사
+  const [stationTab, setStationTab] = useState<StationTab>("judge");
   // 현장 적용 플레이북(주소 끝이 #playbook이면 바로 연다)
   const [showPlaybook, setShowPlaybook] = useState<boolean>(
     () => typeof window !== "undefined" && window.location.hash === "#playbook"
@@ -1643,13 +1645,15 @@ export default function App() {
     // 요소가 서랍 안에 있으면 서랍부터 연 뒤(다음 그리기 이후) 그 요소로 이동한다
     const drawer = drawerForTarget(target);
     if (drawer) setOpenDrawer(drawer);
+    const tab = tabForTarget(target);
+    if (tab) setStationTab(tab);
     setTimeout(() => {
       const el = document.getElementById(PLAYBOOK_ANCHORS[target]);
       if (!el) return;
       el.scrollIntoView({ behavior: "smooth", block: "center" });
       el.classList.add("ring-2", "ring-blue-500");
       setTimeout(() => el.classList.remove("ring-2", "ring-blue-500"), 2000);
-    }, drawer ? 60 : 0);
+    }, drawer || tab ? 60 : 0);
   };
 
   const deleteMasterItem = (key: string) => {
@@ -2103,6 +2107,9 @@ export default function App() {
                 passThreshold={passThreshold}
                 historyList={historyList}
                 triggerExportExcel={triggerExportExcel}
+                tab={stationTab}
+                onTabChange={setStationTab}
+                selectedMasterName={selectedMasterName}
               />
           </div>
         </div>

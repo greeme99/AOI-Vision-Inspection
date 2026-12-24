@@ -223,6 +223,18 @@ for (const s of allScenarios()) {
   check("골격", "서랍 전환(하나만 열림)", `${await page.getByRole("region", { name: "기준 마스터" }).isVisible()}/${await page.getByRole("region", { name: "입력 소스" }).isVisible()}`, "true/false");
   await page.getByRole("button", { name: "기준 마스터 닫기" }).click();
   check("골격", "서랍 닫기", String(await page.getByRole("region", { name: "기준 마스터" }).isVisible()), "false");
+  // UI 재배치 2단계: 판정 스테이션 탭(판정 / 추이 / AI 검사)
+  const station = page.getByRole("complementary", { name: "판정 스테이션" });
+  check("판정 스테이션", "기본 탭", String(await station.getByRole("tab", { name: "판정" }).getAttribute("aria-selected")), "true");
+  check("판정 스테이션", "판정 탭 로그", String(await page.locator("#pb-log").isVisible()), "true");
+  await station.getByRole("tab", { name: "추이" }).click();
+  check("판정 스테이션", "추이 탭 누적 통계", String(await station.getByText("누적 공정 모니터링").isVisible()), "true");
+  check("판정 스테이션", "추이 탭에서 로그 숨김", String(await page.locator("#pb-log").isVisible()), "false");
+  await page.getByRole("button", { name: "Gemini VLM 설정", exact: true }).click();
+  await page.waitForTimeout(200);
+  check("판정 스테이션", "사이드바 VLM 설정 → AI 검사 탭", String(await station.getByRole("tab", { name: "AI 검사" }).getAttribute("aria-selected")), "true");
+  check("판정 스테이션", "AI 검사 탭 프롬프트", String(await station.locator("textarea").isVisible()), "true");
+  await station.getByRole("tab", { name: "판정" }).click();
   await page.getByRole("button", { name: "환경 설정", exact: true }).click();
   check("헤더", "설정 메뉴 테마", String(await page.getByRole("menuitemradio", { name: /밝음/ }).isVisible()), "true");
   await page.keyboard.press("Escape");

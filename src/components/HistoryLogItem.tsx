@@ -48,9 +48,13 @@ export const HistoryLogItem: React.FC<HistoryLogItemProps> = ({ item, theme, t }
       }`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      // 로그 한 건 = 카드 한 장. NG 카드는 테두리로 구분한다
       style={{
-        borderBottomWidth: "1px",
-        borderBottomColor: theme === "light" ? "#f1f5f9" : "#1e1e2d",
+        borderWidth: "1px",
+        borderColor:
+          item.result === "NG"
+            ? theme === "light" ? "#fecaca" : "rgba(239,68,68,0.3)"
+            : theme === "light" ? "#e2e8f0" : "#1e1e2d",
       }}
     >
       {/* 1. 결과별(OK/NG) 색상 구분 태그 */}
