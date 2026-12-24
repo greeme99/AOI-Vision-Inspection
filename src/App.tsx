@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Cpu, Smartphone, Database, BrainCircuit, Sparkles, BarChart3, Volume2, VolumeX, BookOpen } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { MasterItem, InspectionHistory, ThemeStyles, CameraZoomCapabilities, DefectRecord, DefectItem } from "./types";
 import { exportStandaloneHTML } from "./utils/standaloneExporter";
@@ -25,6 +24,9 @@ import { DefectKnowledgeBaseModal } from "./components/DefectKnowledgeBaseModal"
 import { DefectParetoModal } from "./components/DefectParetoModal";
 import { mergeSettings, saveSettingsPatch } from "./utils/settingsStore";
 import { OK_FRAMES_TO_PASS } from "./utils/liveVerdict";
+import { inputSourceLabel, presetLabel, engineStatus, unclassifiedCount } from "./utils/headerStatus";
+import { UNCLASSIFIED_DEFECT } from "./utils/defectTypes";
+import { AppHeader } from "./components/AppHeader";
 
 // 글로벌 브라우저 전역 객체 타이핑 선언
 const cv = (window as any).cv;
@@ -1858,143 +1860,27 @@ export default function App() {
 
   return (
     <div className={`flex flex-col h-screen overflow-hidden font-sans antialiased transition-colors duration-200 ${t.bodyBg}`}>
-      {/* 1. 최상단 헤더 계기 레벨 */}
-      <header className={`flex justify-between items-center py-3.5 px-6 shrink-0 transition-all ${t.headerBg}`}>
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl shadow-md flex items-center justify-center">
-            <Cpu className="w-5 h-5 text-white animate-pulse" />
-          </div>
-          <div>
-            <div className={`text-sm font-bold tracking-tight bg-clip-text text-transparent flex items-center gap-2 ${
-              theme === "light" ? "bg-gradient-to-r from-slate-800 to-indigo-700" :
-              "bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400"
-            }`}>
-              AOI-Vision Inspection
-              <span className="text-[10px] bg-blue-500/20 text-blue-400 border border-blue-500/30 px-1.5 py-0.5 rounded font-mono">1단계 개선 완료</span>
-            </div>
-            <p className={`text-[11px] transition-all ${t.headerDesc}`}>실시간 OpenCV 필터 분석 및 Gemini VLM 인텔리전트 외관 결함 검사</p>
-          </div>
-        </div>
-
-        <div className={`flex items-center gap-4 text-xs font-mono whitespace-nowrap min-w-0 overflow-x-auto transition-all ${t.subtext}`}>
-          {/* 현장 적용 플레이북 */}
-          <button
-            onClick={() => setShowPlaybook(true)}
-            className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition shadow-sm cursor-pointer border ${
-              theme === "light"
-                ? "bg-blue-50 border-blue-300 text-blue-900 hover:bg-blue-100"
-                : "bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/20"
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="font-sans">플레이북</span>
-          </button>
-          {/* 1순위: 결함 유형별 파레토 분석 대시보드 버튼 */}
-          <button
-            onClick={() => setShowParetoModal(true)}
-            className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition shadow-sm cursor-pointer border ${
-              theme === "light"
-                ? "bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100"
-                : "bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5 text-amber-500" />
-            <span>파레토 분석 (80/20)</span>
-          </button>
-
-          {/* 불량유형 DB & AI 피드백 학습 센터 버튼 */}
-          <button
-            onClick={() => setShowDefectKnowledgeBaseModal(true)}
-            className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition shadow-sm cursor-pointer border ${
-              defectList.length > 0
-                ? "bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20"
-                : "bg-slate-500/10 border-slate-500/30 text-slate-400 hover:bg-slate-500/20"
-            }`}
-          >
-            <Database className="w-3.5 h-3.5" />
-            <span>불량유형 DB ({defectList.length})</span>
-            {defectList.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-purple-500/30 text-purple-300 text-[10px] flex items-center gap-0.5 font-sans">
-                <BrainCircuit className="w-3 h-3" /> AI 학습
-              </span>
-            )}
-          </button>
-
-          {/* 2순위: 청각적 피드백 사운드 알람 토글 버튼 */}
-          <button
-            onClick={toggleSoundAlert}
-            title={isSoundAlertEnabled ? "사운드 알람 켜짐 (OK/NG 판정 비프음)" : "사운드 알람 꺼짐 (음소거)"}
-            className={`flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition shadow-sm cursor-pointer border ${
-              isSoundAlertEnabled
-                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20"
-                : "bg-slate-500/10 border-slate-500/20 text-slate-400 hover:bg-slate-500/20"
-            }`}
-          >
-            {isSoundAlertEnabled ? (
-              <>
-                <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="font-sans">사운드 ON</span>
-              </>
-            ) : (
-              <>
-                <VolumeX className="w-3.5 h-3.5 text-slate-400" />
-                <span className="font-sans">음소거</span>
-              </>
-            )}
-          </button>
-
-          {/* 개발 단계: 스마트폰 연동 버튼 */}
-          <button
-            onClick={() => setShowPhoneBridgeModal(true)}
-            className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition shadow-sm cursor-pointer border ${
-              phoneConnected 
-                ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/20" 
-                : "bg-blue-600/10 border-blue-500/30 text-blue-400 hover:bg-blue-600/20"
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>{phoneConnected ? `📱 ${phoneDeviceName || "스마트폰"} 연동됨` : "📱 스마트폰 카메라/스캐너 연결"}</span>
-            {phoneConnected && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping ml-0.5" />}
-          </button>
-
-          <div className={`flex items-center gap-1 rounded-lg p-0.5 border shrink-0 font-sans transition-all ${
-            theme === 'light' ? 'bg-[#f1f3f5] border-[#cbd5e1]' : 'bg-[#141421] border-[#212133]'
-          }`}>
-            <button
-              onClick={() => handleThemeChange("dark")}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                theme === "dark" ? "bg-blue-600 text-white shadow-sm" : `${t.subtext} hover:opacity-80`
-              }`}
-            >
-              어둠(다크)
-            </button>
-            <button
-              onClick={() => handleThemeChange("light")}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                theme === "light" ? "bg-white text-slate-800 shadow-sm" : `${t.subtext} hover:opacity-80`
-              }`}
-            >
-              밝음(라이트)
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 border-l pl-4 border-[#cbd5e1] dark:border-[#212130]" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
-            <span className="w-2 h-2 rounded-full bg-blue-400 animate-ping"></span>
-            FPS: <span className={`font-bold transition-all ${t.headerVal}`}>{fps}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            Latency: <span className={`font-bold transition-all ${t.headerVal}`}>{processingTime}ms</span>
-          </div>
-          <div className="flex items-center gap-2 border-l pl-4" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
-            <span className={`w-2.5 h-2.5 rounded-full ${isLoaderReady ? "bg-emerald-400 shadow-[0_0_8px_#10b981]" : "bg-amber-400"}`} />
-            OpenCV.js
-          </div>
-          <div className="flex items-center gap-2 border-l pl-4" style={{ borderColor: theme === "light" ? "#cbd5e1" : "#212130" }}>
-            <span className={`w-2.5 h-2.5 rounded-full ${isDlLoaded ? "bg-emerald-400 shadow-[0_0_8px_#10b981]" : "bg-neutral-600"}`} />
-            TF Engine
-          </div>
-        </div>
-      </header>
+      {/* 1. 최상단 헤더: 제품명·입력 조건 · 주 메뉴 · 상태/보조 */}
+      <AppHeader
+        theme={theme}
+        t={t}
+        activeView={showParetoModal ? "pareto" : showDefectKnowledgeBaseModal ? "knowledge" : "inspect"}
+        inputLabel={inputSourceLabel({ demoSampleId, isUsingPhoneStream, isCameraActive })}
+        presetText={presetLabel(currentPreset)}
+        engine={engineStatus({ cvReady: isLoaderReady, dlReady: isDlLoaded, fps, latencyMs: processingTime })}
+        defectCount={defectList.length}
+        unclassified={unclassifiedCount(defectList, UNCLASSIFIED_DEFECT)}
+        isSoundAlertEnabled={isSoundAlertEnabled}
+        phoneConnected={phoneConnected}
+        phoneDeviceName={phoneDeviceName}
+        onOpenPareto={() => setShowParetoModal(true)}
+        onOpenKnowledge={() => setShowDefectKnowledgeBaseModal(true)}
+        onOpenPlaybook={() => setShowPlaybook(true)}
+        onToggleSound={toggleSoundAlert}
+        onOpenPhone={() => setShowPhoneBridgeModal(true)}
+        onThemeChange={handleThemeChange}
+        onExportHtml={handleExportHTML}
+      />
 
       {/* 내부 라이브러리 탑재 대기 오버레이 */}
       <AnimatePresence>
@@ -2012,7 +1898,8 @@ export default function App() {
       </AnimatePresence>
 
       {/* 2. 대시보드 3 패널 스페이스 */}
-      <div className="flex flex-1 overflow-hidden relative z-10">
+      {/* 1024px 미만에서는 세 패널을 세로로 쌓아 겹치지 않게 한다(U1) */}
+      <div className="flex flex-col lg:flex-row flex-1 overflow-y-auto lg:overflow-hidden relative z-10">
         <LeftPanel
           theme={theme}
           t={t}
@@ -2102,7 +1989,6 @@ export default function App() {
           toggleInspectionState={toggleInspectionState}
           historyList={historyList}
           triggerExportExcel={triggerExportExcel}
-          triggerExportStandaloneHTML={handleExportHTML}
         />
       </div>
 

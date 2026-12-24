@@ -28,7 +28,6 @@ interface RightPanelProps {
   toggleInspectionState: () => void;
   historyList: InspectionHistory[];
   triggerExportExcel: () => void;
-  triggerExportStandaloneHTML: () => void;
 }
 
 export const RightPanel: React.FC<RightPanelProps> = ({
@@ -54,11 +53,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   toggleInspectionState,
   historyList,
   triggerExportExcel,
-  triggerExportStandaloneHTML,
 }) => {
   const verdict = liveVerdict(isInspecting, lastFrameOk, continuousOkFrames);
   return (
-    <div className={`w-[420px] p-4 flex flex-col gap-4 overflow-y-auto shrink-0 transition-all ${t.panelBg}`} style={{ borderLeftWidth: "1px", borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
+    <div className={`w-full lg:w-[420px] p-4 flex flex-col gap-4 lg:overflow-y-auto shrink-0 transition-all ${t.panelBg}`} style={{ borderLeftWidth: "1px", borderColor: theme === "light" ? "#cbd5e1" : "#191926" }}>
       
       {/* LED 계기판 */}
       <div id="pb-verdict" className="space-y-2">
@@ -243,23 +241,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         </div>
       </div>
 
-      {/* 에지 독립형 AOI.html 내보내기 배너 */}
-      <div className={`p-3 rounded-2xl flex items-center justify-between shadow-md shrink-0 border transition-all ${
-        theme === 'light' ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200' :
-        'bg-gradient-to-r from-blue-900/20 via-[#141424] to-purple-950/20 border-blue-500/10'
-      }`}>
-        <div className="space-y-0.5">
-          <span className={`text-xs font-bold flex items-center gap-1 ${theme === 'light' ? 'text-indigo-600' : 'text-blue-300'}`}>독립형 에디션 변환</span>
-          <p className={`text-[10px] leading-relaxed ${theme === 'light' ? 'text-slate-500' : 'text-[#71718c]'}`}>로컬 PC 더블클릭 기동용 AOI.html</p>
-        </div>
-        
-        <button 
-          onClick={triggerExportStandaloneHTML}
-          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" /> HTML 추출
-        </button>
-      </div>
 
     </div>
   );

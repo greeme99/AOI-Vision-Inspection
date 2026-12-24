@@ -21,7 +21,7 @@ await page.waitForFunction(() => !document.body.innerText.includes("최초 구�
 const history = () =>
   page.evaluate(() => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []) as any[]);
 const openDemo = async (id: string) => {
-  await page.getByRole("button", { name: "플레이북", exact: true }).click();
+  await page.getByRole("button", { name: "가이드", exact: true }).click();
   // 사례가 든 플레이북 탭을 먼저 고른다(PB2-01 → Playbook-02)
   const code = `Playbook-${id.slice(2, id.indexOf("-")).padStart(2, "0")}`;
   await page.getByRole("tab", { name: new RegExp(`^${code} `) }).click();
@@ -177,6 +177,32 @@ for (const s of allScenarios()) {
     .waitForFunction((k: number) => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []).length > k, n, { timeout: 20_000 })
     .then(() => true, () => false);
   check("재시작", "기준 양품 자동 선택 후 판정", judged ? (await history())[0].result : "판정 안 됨", "OK");
+}
+
+// 헤더 개편: 개발 배지 없음, 1366px에서 헤더가 넘치지 않고 엔진 상태가 보임, 설정 메뉴, 1024px 미만 세로 배치
+{
+  check("헤더", "개발 배지 제거", String(await page.getByText("1단계 개선 완료").count()), "0");
+  for (const width of [1366, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(300);
+    const fits = await page.evaluate(() => {
+      const h = document.querySelector("header")!;
+      return h.scrollWidth <= h.clientWidth + 1;
+    });
+    check("헤더", `${width}px 가로 넘침 없음`, String(fits), "true");
+    const box = await page.getByTestId("engine-status").boundingBox();
+    check("헤더", `${width}px 엔진 상태 보임`, String(!!box && box.x + box.width <= width), "true");
+  }
+  await page.getByRole("button", { name: "설정" }).click();
+  check("헤더", "설정 메뉴 HTML 추출", String(await page.getByRole("menuitem", { name: /독립형 HTML 추출/ }).isVisible()), "true");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 300);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.waitForTimeout(300);
+  const noPageOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  check("헤더", "800px 페이지 가로 넘침 없음", String(noPageOverflow), "true");
+  const demoBox = await page.getByRole("region", { name: "데모 샘플 보드" }).boundingBox();
+  check("헤더", "800px 패널 세로 배치(왼쪽 패널 전체 폭)", String(!!demoBox && demoBox.width > 600), "true");
 }
 
 writeFileSync(`${OUT}/results.json`, JSON.stringify(rows, null, 2));
