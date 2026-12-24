@@ -22,6 +22,7 @@ import { SmartphoneBridgeModal } from "./components/SmartphoneBridgeModal";
 import { DefectFeedbackModal } from "./components/DefectFeedbackModal";
 import { DefectKnowledgeBaseModal } from "./components/DefectKnowledgeBaseModal";
 import { DefectParetoModal } from "./components/DefectParetoModal";
+import { saveSettingsPatch } from "./utils/settingsStore";
 
 // 글로벌 브라우저 전역 객체 타이핑 선언
 const cv = (window as any).cv;
@@ -125,6 +126,11 @@ export default function App() {
   const [vlmPrompt, setVlmPrompt] = useState(
     "조립 완료된 하우징 부위에 미세한 틈새, 뒤틀림이 있거나 표면에 스크래치, 찍힘 불량이 발견되는지 돋보기처럼 판정해 줘. 결함 원인의 상세 위치와 사유를 설명해줘."
   );
+  // 학습·데이터셋 로드·직접 수정으로 바뀐 프롬프트는 바로 저장한다(전에는 새로고침하면 이전 프롬프트로 돌아갔다)
+  const updateVlmPrompt = (next: string) => {
+    setVlmPrompt(next);
+    saveSettingsPatch({ vlmPrompt: next });
+  };
   const [vlmApiKey, setVlmApiKey] = useState("");
   const [isVlmProcessing, setIsVlmProcessing] = useState(false);
   const [showApiKeyInput, setShowApiKeyInput] = useState(false);
@@ -211,7 +217,7 @@ export default function App() {
     }
     // VLM 지능형 프롬프트에 불량 이력 피드백 자가 인젝션
     const enhanced = buildEnhancedVlmPrompt(vlmPrompt, updated);
-    setVlmPrompt(enhanced.prompt);
+    updateVlmPrompt(enhanced.prompt);
 
     // 판정 홀딩 해제 후 검사 재개
     setTimeout(() => {
@@ -259,7 +265,7 @@ export default function App() {
     setIsAiLearning(true);
     setTimeout(() => {
       const enhanced = buildEnhancedVlmPrompt(vlmPrompt, defectList);
-      setVlmPrompt(enhanced.prompt);
+      updateVlmPrompt(enhanced.prompt);
       // 학습에 쓴 기록을 "학습 반영"으로 표시해 학습 반영 상태(%)가 실제와 맞게 한다
       const learned = markAllLearned(defectList);
       setDefectList(learned);
@@ -280,7 +286,7 @@ export default function App() {
       localStorage.setItem("aoi_defect_db", JSON.stringify(SCENARIO_DEFECT_KNOWLEDGE_SEED));
     }
     const enhanced = buildEnhancedVlmPrompt(vlmPrompt, SCENARIO_DEFECT_KNOWLEDGE_SEED);
-    setVlmPrompt(enhanced.prompt);
+    updateVlmPrompt(enhanced.prompt);
     playOkSound();
   };
 
@@ -2075,7 +2081,7 @@ export default function App() {
           vlmApiKey={vlmApiKey}
           setVlmApiKey={setVlmApiKey}
           vlmPrompt={vlmPrompt}
-          setVlmPrompt={setVlmPrompt}
+          setVlmPrompt={updateVlmPrompt}
           vlmReport={vlmReport}
           isVlmProcessing={isVlmProcessing}
           defectCount={defectCount}

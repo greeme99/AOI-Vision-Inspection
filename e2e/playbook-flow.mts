@@ -66,6 +66,12 @@ for (const s of allScenarios()) {
       await page.waitForTimeout(2000);
       check(s.id, "학습 후", (await status.innerText()).trim(), s.figures.learnedAfter);
       await page.screenshot({ path: `${OUT}/${s.id}.png` });
+      // 학습으로 바뀐 VLM 프롬프트가 새로고침 뒤에도 남는지(예전에는 이전 프롬프트로 돌아갔다)
+      const learnedPrompt = await page.locator("textarea").first().inputValue();
+      await page.reload();
+      await page.waitForFunction(() => !document.body.innerText.includes("최초 구동 시 인터넷 회선"), null, { timeout: 180_000 });
+      const afterReload = await page.locator("textarea").first().inputValue();
+      check(s.id, "새로고침 뒤 프롬프트 유지", String(afterReload === learnedPrompt), "true");
     }
   }
 }
