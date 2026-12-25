@@ -92,9 +92,15 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         >
           <Database className="w-4 h-4 shrink-0" /><span className={label}>불량 DB·학습 ({defectCount})</span>
           {unclassified > 0 && (
-            <span className="ml-auto px-1.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold lg:absolute lg:-top-1 lg:-right-1 2xl:static">
-              확인 {unclassified}
-            </span>
+            <>
+              {/* 아이콘 줄(1024~1535px)에서는 아이콘을 가리지 않게 숫자만 모서리에 */}
+              <span className="hidden lg:block 2xl:hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-black text-[9px] font-bold leading-4 text-center">
+                {unclassified}
+              </span>
+              <span className="ml-auto px-1.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold lg:hidden 2xl:inline">
+                확인 {unclassified}
+              </span>
+            </>
           )}
         </button>
         <button onClick={onOpenPareto} aria-pressed={activeView === "pareto"} aria-label="파레토 분석" title="결함 유형별 파레토 분석 (80/20)" className={item(activeView === "pareto")}>

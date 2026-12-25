@@ -204,7 +204,7 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
           onMouseDown={handleRoiMouseDown}
           onMouseMove={handleRoiMouseMove}
           onMouseUp={handleRoiMouseUp}
-          className="max-h-full max-w-full object-contain cursor-crosshair scale-x-1" 
+          className="max-h-full max-w-full object-contain cursor-crosshair" 
         />
         
         {/* AbsDiff 실시간 이진화 마스크 미니뷰 (감도 레시피 서랍에서 옮김) */}
@@ -216,7 +216,7 @@ export const CenterPanel: React.FC<CenterPanelProps> = ({
         >
           <div className="px-2 py-1 text-[9px] font-bold text-slate-200">이진화 마스크</div>
           <div className="h-[72px] flex items-center justify-center">
-            <canvas ref={diffCanvasRef} className="w-full h-full object-contain scale-x-1" />
+            <canvas ref={diffCanvasRef} className="w-full h-full object-contain" />
           </div>
         </div>
 
