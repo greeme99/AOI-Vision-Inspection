@@ -71,7 +71,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   return (
     <aside
       aria-label="판정 스테이션"
-      className={`w-full lg:w-[400px] flex flex-col shrink-0 lg:min-h-0 transition-all ${t.panelBg}`}
+      className={`w-full lg:w-[340px] xl:w-[400px] flex flex-col shrink-0 lg:min-h-0 transition-all ${t.panelBg}`}
       style={{ borderLeftWidth: "1px", borderColor: light ? "#cbd5e1" : "#191926" }}
     >
       {/* 머리: 제목 · NG 건수 · 기준 마스터와 컷오프 */}

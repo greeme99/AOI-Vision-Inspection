@@ -19,6 +19,7 @@ import { RightPanel } from "./components/RightPanel";
 import { SaveMasterModal, ActiveOkModal } from "./components/Modals";
 import { MobileDevNode } from "./components/MobileDevNode";
 import { SmartphoneBridgeModal } from "./components/SmartphoneBridgeModal";
+import { cameraErrorMessage, vlmHttpReason } from "./utils/cameraError";
 import { BridgeState, isBridgeResponse, nextBridgeState, shouldPollBridge } from "./utils/bridgeStatus";
 import { DefectFeedbackModal } from "./components/DefectFeedbackModal";
 import { DefectKnowledgeBaseModal } from "./components/DefectKnowledgeBaseModal";
@@ -402,7 +403,10 @@ export default function App() {
       if (videoDevices.length > 0) {
         // 스마트폰 후면 카메라가 있으면 우선 선택
         const backCam = videoDevices.find(d => d.label.toLowerCase().includes("back") || d.label.toLowerCase().includes("후면") || d.label.toLowerCase().includes("environment"));
-        setSelectedCamera(backCam ? backCam.deviceId : videoDevices[0].deviceId);
+        // 이미 고른 장치가 목록에 있으면 그대로 둔다(연결 뒤 목록을 다시 읽을 때)
+        setSelectedCamera((cur) =>
+          cur && videoDevices.some((d) => d.deviceId === cur) ? cur : backCam ? backCam.deviceId : videoDevices[0].deviceId,
+        );
       }
     } catch (err) {
       console.warn("로컬 미디어 입출력 장치 검색 불능:", err);
@@ -623,8 +627,11 @@ export default function App() {
         setupCanvasDimensions();
         startLoop();
       };
+      // 권한을 받은 뒤에야 장치 이름이 보이므로 목록을 다시 읽는다
+      initSystemEnvironment();
     } catch (err) {
-      alert("카메라 장치 연결 실패. 호스트 장치 소켓 권한을 확인하세요.");
+      alert(cameraErrorMessage(err));
+      initSystemEnvironment();
     }
   };
 
@@ -1276,7 +1283,7 @@ export default function App() {
           prompt: promptText
         })
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(vlmHttpReason(response.status));
       const data = await response.json();
       if (data.error) throw new Error(data.error);
       return toVlmOutcome(data);

@@ -149,6 +149,17 @@ check("QR 창에 '스마트폰 연동 서버 없음' 표시", await st.getByText
 await st.screenshot({ path: `${OUT}/05_static_missing.png` });
 await st.getByRole("button", { name: "확인 및 닫기" }).click();
 
+// ───────────── 4) 1024·1280px에서 캔버스 칸 너비 (서랍이 열려 있어도 캔버스가 좁아지지 않아야 함) ─────────────
+for (const width of [1024, 1280]) {
+  await st.setViewportSize({ width, height: 768 });
+  await openInputDrawer(st);
+  await st.waitForTimeout(300);
+  const box = await st.getByTestId("inspection-toolbar").boundingBox();
+  check(`${width}px 입력 서랍을 연 채로 캔버스 칸 너비 450px 이상`, !!box && box.width >= 450, `툴바 너비 ${Math.round(box?.width || 0)}px`);
+  await st.screenshot({ path: `${OUT}/07_${width}_drawer_open.png` });
+}
+await st.setViewportSize({ width: 1600, height: 1000 });
+
 const stPhone = await ctx.newPage();
 await stPhone.setViewportSize({ width: 390, height: 844 });
 await stPhone.goto(`${STATIC}?mode=mobile_node&session=e2e-static`);

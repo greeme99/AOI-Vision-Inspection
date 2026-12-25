@@ -156,9 +156,12 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             disabled={isUsingPhoneStream}
             className={`w-full text-xs font-mono rounded-lg p-2.5 focus:outline-none transition-all ${t.inputBg} ${isUsingPhoneStream ? "opacity-50 cursor-not-allowed" : ""}`}
           >
+            {cameras.length === 0 && (
+              <option value="" className="bg-neutral-800 text-white">카메라를 찾지 못함 · 연결 후 "카메라 피드 연결"</option>
+            )}
             {cameras.map((c) => (
               <option key={c.deviceId} value={c.deviceId} className="bg-neutral-800 text-white">
-                {c.label || "카메라 노드"}
+                {c.label || `카메라 ${cameras.indexOf(c) + 1} (권한 허용 전)`}
               </option>
             ))}
           </select>
