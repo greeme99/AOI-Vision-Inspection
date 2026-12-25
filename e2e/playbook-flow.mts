@@ -234,6 +234,14 @@ for (const s of allScenarios()) {
     (await dock.getByLabel("격자선 오버레이").isVisible()) && (await dock.getByLabel("얼굴 좌우반전").isVisible()) &&
     (await dock.getByRole("combobox").isVisible()) && (await dock.getByRole("slider", { name: "카메라 줌 비율" }).isVisible()),
   ), "true");
+  // 영상 캔버스가 가로로 눌려 보이지 않는지(가로세로 비율 유지). Tailwind v4의 scale-x-1은 1%라 띠처럼 보였다
+  const ratioOk = await page.evaluate(() => {
+    const c = document.querySelector("canvas.cursor-crosshair") as HTMLCanvasElement | null;
+    if (!c) return false;
+    const r = c.getBoundingClientRect();
+    return r.width > 100 && Math.abs(r.width / r.height - c.width / c.height) < 0.05;
+  });
+  check("도크", "영상 캔버스 비율 유지", String(ratioOk), "true");
   check("도크", "이진화 마스크 미니뷰", String(await page.getByText("이진화 마스크", { exact: true }).isVisible()), "true");
 
   // UI 재배치 2단계: 판정 스테이션 탭(판정 / 추이 / AI 검사)
