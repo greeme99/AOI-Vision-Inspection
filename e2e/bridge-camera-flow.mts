@@ -77,15 +77,15 @@ await pc.waitForTimeout(800);
 const masters = await pc.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").masterList || {}));
 check("카메라 화면을 기준 마스터로 등록", (await pc.getByText(/PRODUCT_CODE_1/).count()) > 0, `저장된 마스터 ${masters.join(", ") || "(설정 저장 전)"}`);
 await pc.getByRole("button", { name: /검사 개시/ }).click();
-await pc.getByRole("button", { name: /검사 임시 중지/ }).waitFor({ timeout: 10_000 }).catch(() => {});
-check("카메라로 검사 개시 → '검사 임시 중지' 버튼으로 바뀜", await pc.getByRole("button", { name: /검사 임시 중지/ }).isVisible());
+// 카메라 프레임으로 판정이 나면 툴바 TOTAL이 1 늘고 검사가 멈춘다(판정 창이 뜸)
 await pc.waitForFunction(
-  () => !/판정 대기/.test(document.querySelector("[data-testid=toolbar-verdict]")?.textContent || "판정 대기"),
-  null, { timeout: 20_000 },
+  () => /TOTAL\s*[1-9]/.test(document.querySelector("[data-testid=toolbar-kpi]")?.textContent || ""),
+  null, { timeout: 30_000 },
 ).catch(() => {});
-const verdict = (await pc.getByTestId("toolbar-verdict").innerText().catch(() => "")).replace(/\s+/g, " ");
-check("카메라 프레임으로 판정이 진행됨(판정 대기에서 벗어남)", /PASS|FAIL|판정 중/.test(verdict), verdict);
-check("툴바가 검사 중 LIVE · 카메라 입력", /LIVE · 카메라 입력/.test(await tb()), await tb());
+const kpi = ((await pc.getByTestId("toolbar-kpi").innerText().catch(() => "")) as string).replace(/\s+/g, " ");
+check("카메라로 검사 개시 → 카메라 프레임 판정 1건이 기록됨(TOTAL 1)", /TOTAL 1\b/.test(kpi), kpi);
+const hist = await pc.evaluate(() => (JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").historyList || []).slice(0, 1));
+check("판정 이력에 카메라 판정이 저장됨", hist.length === 1, JSON.stringify(hist[0] ? { result: hist[0].result, reason: hist[0].reason || hist[0].aiReason } : null).slice(0, 160));
 await pc.screenshot({ path: `${OUT}/02_camera_inspecting.png` });
 // 판정 결과 창(OK 진단·NG 분류)이 떠 있을 수 있으므로 PC 화면을 새로 열어 브릿지 단계를 시작한다
 await pc.close();
