@@ -1,4 +1,5 @@
 import React from "react";
+import { BridgeState, bridgeBadge, BRIDGE_MISSING_NOTE } from "../utils/bridgeStatus";
 import { Camera, Layers, Trash2, Square, Play, Smartphone, Radio, Scan, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 import { MasterItem, ThemeStyles, CameraZoomCapabilities } from "../types";
 
@@ -31,6 +32,7 @@ interface LeftPanelProps {
   selectLocalSaveFolder: () => void;
   openPhoneBridgeModal: () => void;
   phoneConnected: boolean;
+  bridgeState: BridgeState;
   phoneDeviceName?: string;
   isUsingPhoneStream: boolean;
   setIsUsingPhoneStream: (val: boolean) => void;
@@ -68,6 +70,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   selectLocalSaveFolder,
   openPhoneBridgeModal,
   phoneConnected,
+  bridgeState,
   phoneDeviceName,
   isUsingPhoneStream,
   setIsUsingPhoneStream,
@@ -96,12 +99,17 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             phoneConnected ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "bg-amber-500/20 text-amber-400"
           }`}>
             <Radio className={`w-2.5 h-2.5 ${phoneConnected ? "animate-pulse" : ""}`} />
-            {phoneConnected ? "스마트폰 연결됨" : "미연결 (QR 필요)"}
+            {phoneConnected ? "스마트폰 연결됨" : bridgeBadge(bridgeState, false)}
           </span>
         </div>
         <p className={`text-[10px] leading-relaxed mb-2 ${t.subtext}`}>
           개발 단계에서 스마트폰 카메라와 바코드 리더기를 즉시 연동해 검사합니다.
         </p>
+        {bridgeState === "missing" && !phoneConnected && (
+          <p data-testid="bridge-missing" className={`text-[10px] leading-relaxed mb-2 font-semibold ${theme === "light" ? "text-amber-700" : "text-amber-400"}`}>
+            {BRIDGE_MISSING_NOTE}
+          </p>
+        )}
 
         <div className="flex gap-1.5">
           <button

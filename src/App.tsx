@@ -19,6 +19,7 @@ import { RightPanel } from "./components/RightPanel";
 import { SaveMasterModal, ActiveOkModal } from "./components/Modals";
 import { MobileDevNode } from "./components/MobileDevNode";
 import { SmartphoneBridgeModal } from "./components/SmartphoneBridgeModal";
+import { BridgeState, isBridgeResponse, nextBridgeState, shouldPollBridge } from "./utils/bridgeStatus";
 import { DefectFeedbackModal } from "./components/DefectFeedbackModal";
 import { DefectKnowledgeBaseModal } from "./components/DefectKnowledgeBaseModal";
 import { DefectParetoModal } from "./components/DefectParetoModal";
@@ -63,6 +64,9 @@ export default function App() {
   const [isUsingPhoneStream, setIsUsingPhoneStream] = useState(false);
   const phoneImageElementRef = useRef<HTMLImageElement | null>(null);
   const lastPhonePullTimeRef = useRef<number>(0);
+  const [bridgeState, setBridgeState] = useState<BridgeState>("checking");
+  const bridgeStateRef = useRef<BridgeState>("checking");
+  const bridgeLastTryRef = useRef<number>(0);
 
   // --- 시스템 상태 ---
   const [isLoaderReady, setIsLoaderReady] = useState(false);
@@ -411,9 +415,18 @@ export default function App() {
 
     const bridgeInterval = setInterval(async () => {
       try {
+        const now = Date.now();
+        if (!shouldPollBridge(bridgeStateRef.current, bridgeLastTryRef.current, now)) return;
+        bridgeLastTryRef.current = now;
         const since = lastPhonePullTimeRef.current;
         const res = await fetch(`/api/dev-bridge/pull?sessionId=${encodeURIComponent(sessionId)}&since=${since}`);
-        if (!res.ok) return;
+        const contentType = res.headers.get("content-type");
+        const nextState = nextBridgeState(bridgeStateRef.current, res.status, contentType);
+        if (nextState !== bridgeStateRef.current) {
+          bridgeStateRef.current = nextState;
+          setBridgeState(nextState);
+        }
+        if (!isBridgeResponse(res.status, contentType)) return;
         const data = await res.json();
 
         setPhoneConnected(Boolean(data.connected));
@@ -1912,6 +1925,7 @@ export default function App() {
           onExportExcel={triggerExportExcel}
           onExportHtml={handleExportHTML}
           phoneConnected={phoneConnected}
+          bridgeState={bridgeState}
           phoneDeviceName={phoneDeviceName}
           onOpenPhone={() => setShowPhoneBridgeModal(true)}
         />
@@ -1969,6 +1983,7 @@ export default function App() {
                 selectLocalSaveFolder={selectLocalSaveFolder}
                 openPhoneBridgeModal={() => setShowPhoneBridgeModal(true)}
                 phoneConnected={phoneConnected}
+          bridgeState={bridgeState}
                 phoneDeviceName={phoneDeviceName}
                 isUsingPhoneStream={isUsingPhoneStream}
                 setIsUsingPhoneStream={setIsUsingPhoneStream}
@@ -2013,6 +2028,7 @@ export default function App() {
                 selectLocalSaveFolder={selectLocalSaveFolder}
                 openPhoneBridgeModal={() => setShowPhoneBridgeModal(true)}
                 phoneConnected={phoneConnected}
+          bridgeState={bridgeState}
                 phoneDeviceName={phoneDeviceName}
                 isUsingPhoneStream={isUsingPhoneStream}
                 setIsUsingPhoneStream={setIsUsingPhoneStream}
@@ -2150,6 +2166,7 @@ export default function App() {
         onClose={() => setShowPhoneBridgeModal(false)}
         sessionId={sessionId}
         isConnected={phoneConnected}
+        bridgeState={bridgeState}
         deviceName={phoneDeviceName}
         lastReceivedTime={lastPhonePullTimeRef.current}
         frameCount={phoneFrameCount}

@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Camera, RefreshCw, Zap, Scan, Send, CheckCircle2, ArrowLeft, Radio, Sparkles } from "lucide-react";
 import { detectBarcodeFromElement } from "../utils/barcodeScanner";
+import { isBridgeResponse } from "../utils/bridgeStatus";
+
+// 정적 배포(GitHub Pages)에는 연동 서버가 없어 전송이 404·405로 돌아온다
+const PUSH_FAIL_NOTE = "PC 연동 서버에 전송하지 못했습니다. 로컬 서버(npm run dev)로 연 주소의 QR로 접속하세요.";
 
 interface MobileDevNodeProps {
   sessionId: string;
@@ -217,11 +221,12 @@ export const MobileDevNode: React.FC<MobileDevNodeProps> = ({
           isStreaming: isAutoStreaming,
         }),
       });
-      if (res.ok) {
+      if (isBridgeResponse(res.status, res.headers.get("content-type"))) {
         setSendCount((prev) => prev + 1);
         setLastSendStatus("success");
       } else {
         setLastSendStatus("error");
+        setErrorMessage(PUSH_FAIL_NOTE);
       }
     } catch (e) {
       setLastSendStatus("error");
@@ -231,7 +236,7 @@ export const MobileDevNode: React.FC<MobileDevNodeProps> = ({
   const sendBarcodeToServer = async (code: string) => {
     if (!code) return;
     try {
-      await fetch("/api/dev-bridge/push", {
+      const res = await fetch("/api/dev-bridge/push", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -240,6 +245,7 @@ export const MobileDevNode: React.FC<MobileDevNodeProps> = ({
           deviceName: "스마트폰 바코드 스캐너",
         }),
       });
+      if (!isBridgeResponse(res.status, res.headers.get("content-type"))) setErrorMessage(PUSH_FAIL_NOTE);
     } catch (e) {
       console.warn("바코드 전송 실패:", e);
     }

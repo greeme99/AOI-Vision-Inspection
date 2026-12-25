@@ -59,6 +59,12 @@ jobs:
           npx vite preview --port 4174 --strictPort &
           for i in $(seq 1 60); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 1; done
           PLAYWRIGHT_DIR=/tmp/pw node --experimental-strip-types e2e/playbook-flow.mts http://localhost:4174/
+      - name: 카메라·스마트폰 브릿지 E2E (가짜 카메라 + 실제 서버, 서버 없는 정적 배포 비교)
+        run: |
+          NODE_ENV=production node dist/server.cjs &
+          npx vite preview --port 4175 --strictPort &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/dev-bridge/session >/dev/null && curl -sf http://localhost:4175/ >/dev/null && break; sleep 1; done
+          PLAYWRIGHT_DIR=/tmp/pw node --experimental-strip-types e2e/bridge-camera-flow.mts http://localhost:3000/ http://localhost:4175/
       - uses: actions/upload-artifact@v4
         if: always()
         with:

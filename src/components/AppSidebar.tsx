@@ -1,4 +1,5 @@
 import React from "react";
+import { BridgeState, bridgeBadge } from "../utils/bridgeStatus";
 import {
   Cpu, ScanLine, Radio, Layers, SlidersHorizontal, Database, BarChart3, Sparkles, BookOpen, FileSpreadsheet, Download, Smartphone,
 } from "lucide-react";
@@ -25,6 +26,7 @@ interface AppSidebarProps {
   onExportExcel: () => void;
   onExportHtml: () => void;
   phoneConnected: boolean;
+  bridgeState: BridgeState;
   phoneDeviceName: string;
   onOpenPhone: () => void;
 }
@@ -32,7 +34,7 @@ interface AppSidebarProps {
 export const AppSidebar: React.FC<AppSidebarProps> = ({
   theme, openDrawer, onToggleDrawer, onCloseDrawers, inputShort, masterCount, settingsLocked,
   defectCount, unclassified, activeView, onOpenKnowledge, onOpenPareto, onOpenVlm, onOpenPlaybook,
-  onExportExcel, onExportHtml, phoneConnected, phoneDeviceName, onOpenPhone,
+  onExportExcel, onExportHtml, phoneConnected, bridgeState, phoneDeviceName, onOpenPhone,
 }) => {
   const light = theme === "light";
   const item = (active: boolean) =>
@@ -127,7 +129,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
       <button
         onClick={onOpenPhone}
-        aria-label={phoneConnected ? `스마트폰 연결됨 ${phoneDeviceName}` : "스마트폰 무선 브릿지 미연결"}
+        aria-label={`스마트폰 무선 브릿지: ${bridgeBadge(bridgeState, phoneConnected, phoneDeviceName)}`}
         title="스마트폰 무선 브릿지"
         className={`hidden lg:flex lg:mt-auto items-center gap-2 p-2.5 rounded-xl border text-left text-xs cursor-pointer ${
           light ? "border-slate-200 text-slate-600 hover:bg-slate-50" : "border-white/10 text-slate-300 hover:bg-white/5"
@@ -137,7 +139,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         <span className="hidden 2xl:block leading-tight">
           스마트폰 무선 브릿지
           <span className={`block font-bold ${phoneConnected ? "text-emerald-500" : light ? "text-amber-700" : "text-amber-400"}`}>
-            {phoneConnected ? `${phoneDeviceName || "스마트폰"} 연결됨` : "미연결 (QR 필요)"}
+            {bridgeBadge(bridgeState, phoneConnected, phoneDeviceName)}
           </span>
         </span>
       </button>

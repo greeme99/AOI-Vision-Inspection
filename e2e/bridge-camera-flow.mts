@@ -1,0 +1,166 @@
+// 브라우저 E2E: 카메라 입력과 스마트폰 무선 브릿지를 실제 서버(server.ts)로 끝까지 돌린다.
+// - 서버 모드: 가짜 카메라(Chromium --use-fake-device-for-media-stream)로 PC 카메라 피드·검사 개시,
+//   스마트폰 노드 화면(?mode=mobile_node) 연결 → 바코드 전송 → 스마트폰 피드 적용까지 확인한다.
+// - 정적 모드(서버 없음, GitHub Pages와 같은 조건): 브릿지 요청이 반복되지 않고 "연동 서버 없음"이 보이는지 확인한다.
+// 사용: PLAYWRIGHT_DIR=<playwright 설치 폴더> node --experimental-strip-types e2e/bridge-camera-flow.mts <서버 주소> <정적 주소>
+import { createRequire } from "node:module";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const require = createRequire(`${process.env.PLAYWRIGHT_DIR || process.cwd()}/`);
+const { chromium } = require("playwright");
+const SERVER = process.argv[2] || "http://localhost:3000/";
+const STATIC = process.argv[3] || "http://localhost:4175/";
+const OUT = "e2e-results/bridge";
+mkdirSync(OUT, { recursive: true });
+const log = (...a: unknown[]) => console.log("[bridge]", ...a);
+
+const checks: { name: string; ok: boolean; detail: string }[] = [];
+const check = (name: string, ok: boolean, detail = "") => {
+  checks.push({ name, ok, detail });
+  log(ok ? "OK  " : "FAIL", name, detail);
+};
+const errors: string[] = [];
+
+const browser = await chromium.launch({
+  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+});
+const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, permissions: ["camera"] });
+const waitReady = (p: any) =>
+  p.waitForFunction(() => !document.body.innerText.includes("최초 구동 시 인터넷 회선"), null, { timeout: 180_000 });
+const openInputDrawer = async (p: any) => {
+  const btn = p.getByRole("button", { name: "입력 소스", exact: true });
+  if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();
+};
+// 가장 큰 캔버스(검사 영상)의 밝기 평균·표준편차
+const mainCanvasStat = (p: any) =>
+  p.evaluate(() => {
+    const cs = [...document.querySelectorAll("canvas")] as HTMLCanvasElement[];
+    const c = cs.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    if (!c || !c.width) return { w: 0, h: 0, mean: 0, sd: 0, sig: "" };
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let s = 0, s2 = 0, n = 0, sig = "";
+    for (let i = 0; i < d.length; i += 4 * 97) { s += d[i + 1]; s2 += d[i + 1] * d[i + 1]; n++; }
+    for (let i = 0; i < d.length; i += Math.floor(d.length / 16 / 4) * 4) sig += d[i + 1] + ",";
+    const mean = s / n;
+    return { w: c.width, h: c.height, mean: Math.round(mean), sd: Math.round(Math.sqrt(Math.max(0, s2 / n - mean * mean))), sig };
+  });
+
+// ───────────── 1) 서버 모드: 카메라 ─────────────
+const pc = await ctx.newPage();
+pc.on("pageerror", (e: Error) => errors.push(`pc: ${e.message}`));
+pc.on("dialog", (d: any) => d.accept().catch(() => {}));
+await pc.goto(`${SERVER}?session=e2e-bridge`);
+await waitReady(pc);
+await openInputDrawer(pc);
+
+const camOptions = await pc.locator("select option").evaluateAll((os: HTMLOptionElement[]) => os.map((o) => o.textContent || ""));
+const camBtn = pc.getByRole("button", { name: /카메라 피드 연결/ });
+check("카메라 장치 목록에 가짜 카메라가 보임", (await camBtn.count()) === 1 && camOptions.some((o) => /fake|카메라/i.test(o)), camOptions.slice(0, 4).join(" | "));
+await camBtn.click();
+await pc.getByRole("button", { name: /카메라 연결 종료/ }).waitFor({ timeout: 15_000 }).catch(() => {});
+check("카메라 피드 연결 → 버튼이 '카메라 연결 종료'로 바뀜", await pc.getByRole("button", { name: /카메라 연결 종료/ }).isVisible());
+await pc.waitForTimeout(2000);
+const s1 = await mainCanvasStat(pc);
+await pc.waitForTimeout(1500);
+const s2 = await mainCanvasStat(pc);
+check("검사 캔버스에 카메라 영상이 그려짐", s1.w > 0 && s1.sd > 5, JSON.stringify({ w: s1.w, h: s1.h, mean: s1.mean, sd: s1.sd }));
+check("카메라 영상이 계속 갱신됨(1.5초 뒤 화소가 달라짐)", s1.sig !== s2.sig);
+const tb = () => pc.getByTestId("inspection-toolbar").innerText().then((t: string) => t.replace(/\s+/g, " "));
+check("툴바가 카메라 입력을 표시", /LIVE/.test(await tb()), await tb());
+await pc.screenshot({ path: `${OUT}/01_camera.png` });
+
+await pc.getByRole("button", { name: /검사 개시/ }).click();
+await pc.getByRole("button", { name: /검사 임시 중지/ }).waitFor({ timeout: 10_000 }).catch(() => {});
+check("카메라로 검사 개시 → '검사 임시 중지' 버튼으로 바뀜", await pc.getByRole("button", { name: /검사 임시 중지/ }).isVisible());
+await pc.waitForFunction(
+  () => !/판정 대기/.test(document.querySelector("[data-testid=toolbar-verdict]")?.textContent || "판정 대기"),
+  null, { timeout: 20_000 },
+).catch(() => {});
+const verdict = (await pc.getByTestId("toolbar-verdict").innerText().catch(() => "")).replace(/\s+/g, " ");
+check("카메라 프레임으로 판정이 진행됨(판정 대기에서 벗어남)", verdict !== "" && !/판정 대기/.test(verdict), verdict);
+await pc.screenshot({ path: `${OUT}/02_camera_inspecting.png` });
+// 판정 결과 창이 떠 있으면 닫고, 검사를 멈춘 뒤 카메라를 끈다
+await pc.keyboard.press("Escape").catch(() => {});
+const stopBtn = pc.getByRole("button", { name: /검사 임시 중지/ });
+if (await stopBtn.isVisible().catch(() => false)) await stopBtn.click().catch(() => {});
+await openInputDrawer(pc);
+const offBtn = pc.getByRole("button", { name: /카메라 연결 종료/ });
+if (await offBtn.isVisible().catch(() => false)) await offBtn.click().catch(() => {});
+
+// ───────────── 2) 서버 모드: 스마트폰 브릿지 ─────────────
+const phone = await ctx.newPage();
+await phone.setViewportSize({ width: 390, height: 844 });
+phone.on("pageerror", (e: Error) => errors.push(`phone: ${e.message}`));
+await phone.goto(`${SERVER}?mode=mobile_node&session=e2e-bridge`);
+await phone.getByRole("button", { name: /단일 캡처 전송/ }).waitFor({ timeout: 60_000 });
+await phone.waitForTimeout(3000);
+await phone.screenshot({ path: `${OUT}/03_phone_node.png` });
+
+const sideAria = () => pc.locator("nav[aria-label='주 메뉴'] button[title='스마트폰 무선 브릿지']").getAttribute("aria-label");
+await pc.waitForFunction(
+  () => /연결됨/.test(document.querySelector("nav[aria-label='주 메뉴'] button[title='스마트폰 무선 브릿지']")?.getAttribute("aria-label") || ""),
+  null, { timeout: 15_000 },
+).catch(() => {});
+check("스마트폰 노드 접속 → PC 사이드바가 '연결됨'으로 바뀜", /연결됨/.test((await sideAria()) || ""), (await sideAria()) || "");
+await openInputDrawer(pc);
+check("입력 서랍 브릿지 카드에 '스마트폰 연결됨' 표시", await pc.getByText("스마트폰 연결됨", { exact: true }).first().isVisible().catch(() => false));
+
+await phone.getByRole("button", { name: "PROD_A_01", exact: true }).click();
+await pc.waitForFunction(() => [...document.querySelectorAll("input")].some((i) => (i as HTMLInputElement).value === "PROD_A_01"), null, { timeout: 10_000 }).catch(() => {});
+const barcodeIn = await pc.locator("input").evaluateAll((is: HTMLInputElement[]) => is.some((i) => i.value === "PROD_A_01"));
+check("스마트폰에서 보낸 바코드 PROD_A_01이 PC 바코드 칸에 들어옴", barcodeIn);
+
+const feed = pc.getByLabel("스마트폰 피드 적용");
+await feed.check();
+await pc.getByRole("button", { name: /스마트폰 무선 스트림 활성 중/ }).waitFor({ timeout: 5_000 }).catch(() => {});
+check("'스마트폰 피드 적용' → 카메라 버튼이 '스마트폰 무선 스트림 활성 중'으로 바뀜", await pc.getByRole("button", { name: /스마트폰 무선 스트림 활성 중/ }).isVisible());
+await phone.getByRole("button", { name: /단일 캡처 전송/ }).click();
+await pc.waitForTimeout(3000);
+const p1 = await mainCanvasStat(pc);
+check("스마트폰 프레임이 PC 검사 캔버스에 그려짐", p1.w > 0 && p1.sd > 5, JSON.stringify({ w: p1.w, h: p1.h, mean: p1.mean, sd: p1.sd }));
+await pc.getByRole("button", { name: "스마트폰 연동 QR코드 열기" }).click();
+const frameText = (await pc.getByText(/수신된 프레임: \d+개/).first().innerText().catch(() => "")) as string;
+const frames = Number(frameText.match(/(\d+)개/)?.[1] || 0);
+check("QR 창에 수신 프레임 수가 1개 이상", frames > 0, frameText);
+await pc.screenshot({ path: `${OUT}/04_pc_phone_feed.png` });
+await pc.getByRole("button", { name: "확인 및 닫기" }).click();
+const phoneErr = await phone.getByText(/PC 연동 서버에 전송하지 못했습니다/).count();
+check("서버가 있을 때 스마트폰 화면에 전송 실패 안내가 없음", phoneErr === 0);
+await phone.close();
+await pc.close();
+
+// ───────────── 3) 정적 모드(서버 없음) ─────────────
+const st = await ctx.newPage();
+st.on("pageerror", (e: Error) => errors.push(`static: ${e.message}`));
+let bridgeCalls = 0;
+st.on("request", (r: any) => { if (r.url().includes("/api/dev-bridge/")) bridgeCalls++; });
+await st.goto(`${STATIC}?session=e2e-static`);
+await waitReady(st);
+await st.waitForTimeout(2000);
+const before = bridgeCalls;
+await st.waitForTimeout(6000);
+check("서버가 없으면 브릿지 요청을 반복하지 않음(6초간 1건 이하, 원래 약 17건)", bridgeCalls - before <= 1, `준비 후 누적 ${bridgeCalls}건, 6초간 ${bridgeCalls - before}건`);
+const stAria = (await st.locator("nav[aria-label='주 메뉴'] button[title='스마트폰 무선 브릿지']").getAttribute("aria-label")) || "";
+check("서버가 없으면 사이드바에 '연동 서버 없음' 표시", /연동 서버 없음/.test(stAria), stAria);
+await openInputDrawer(st);
+check("입력 서랍에 정적 배포 안내 문구가 보임", await st.getByTestId("bridge-missing").isVisible().catch(() => false));
+await st.getByRole("button", { name: "스마트폰 연동 QR코드 열기" }).click();
+check("QR 창에 '스마트폰 연동 서버 없음' 표시", await st.getByText("스마트폰 연동 서버 없음").isVisible().catch(() => false));
+await st.screenshot({ path: `${OUT}/05_static_missing.png` });
+await st.getByRole("button", { name: "확인 및 닫기" }).click();
+
+const stPhone = await ctx.newPage();
+await stPhone.setViewportSize({ width: 390, height: 844 });
+await stPhone.goto(`${STATIC}?mode=mobile_node&session=e2e-static`);
+await stPhone.getByRole("button", { name: "PROD_A_01", exact: true }).click({ timeout: 60_000 });
+await stPhone.getByText(/PC 연동 서버에 전송하지 못했습니다/).waitFor({ timeout: 5_000 }).catch(() => {});
+check("서버가 없으면 스마트폰 화면에 전송 실패 안내가 보임", await stPhone.getByText(/PC 연동 서버에 전송하지 못했습니다/).isVisible().catch(() => false));
+await stPhone.screenshot({ path: `${OUT}/06_static_phone.png` });
+
+check("페이지 오류 없음", errors.length === 0, errors.slice(0, 3).join(" / "));
+await browser.close();
+
+const failed = checks.filter((c) => !c.ok);
+writeFileSync(`${OUT}/result.json`, JSON.stringify({ total: checks.length, failed: failed.length, checks }, null, 2));
+log(`결과: ${checks.length}건 중 불일치 ${failed.length}건`);
+process.exit(failed.length ? 1 : 0);

@@ -2,12 +2,14 @@ import React, { useState } from "react";
 import { Smartphone, QrCode, Copy, Check, ExternalLink, Radio, Camera, Scan, X, AlertCircle } from "lucide-react";
 import { generateQRCodeSVG } from "../utils/qrCode";
 import { ThemeStyles } from "../types";
+import { BridgeState, BRIDGE_MISSING_NOTE } from "../utils/bridgeStatus";
 
 interface SmartphoneBridgeModalProps {
   isOpen: boolean;
   onClose: () => void;
   sessionId: string;
   isConnected: boolean;
+  bridgeState: BridgeState;
   deviceName?: string;
   lastReceivedTime: number;
   frameCount: number;
@@ -23,6 +25,7 @@ export const SmartphoneBridgeModal: React.FC<SmartphoneBridgeModalProps> = ({
   onClose,
   sessionId,
   isConnected,
+  bridgeState,
   deviceName,
   lastReceivedTime,
   frameCount,
@@ -107,11 +110,13 @@ export const SmartphoneBridgeModal: React.FC<SmartphoneBridgeModalProps> = ({
               </div>
               <div>
                 <div className="text-xs font-bold">
-                  {isConnected ? `스마트폰 연결됨 (${deviceName || "Mobile Device"})` : "스마트폰 연결 대기중..."}
+                  {isConnected ? `스마트폰 연결됨 (${deviceName || "Mobile Device"})` : bridgeState === "missing" ? "스마트폰 연동 서버 없음" : "스마트폰 연결 대기중..."}
                 </div>
-                <div className="text-[10px] opacity-80 font-mono">
+                <div className={`text-[10px] opacity-80 ${bridgeState === "missing" && !isConnected ? "" : "font-mono"}`}>
                   {isConnected
                     ? `수신된 프레임: ${frameCount}개 | 세션 ID: ${sessionId}`
+                    : bridgeState === "missing"
+                    ? BRIDGE_MISSING_NOTE
                     : "아래 QR 코드를 스마트폰 카메라로 비춰 연결해주세요."}
                 </div>
               </div>
