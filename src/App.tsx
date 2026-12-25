@@ -183,7 +183,10 @@ export default function App() {
   const [showDefectKnowledgeBaseModal, setShowDefectKnowledgeBaseModal] = useState(false);
   const [showParetoModal, setShowParetoModal] = useState(false);
   // 사이드 서랍: 처음에는 입력 소스를 열어 둔다(검사 전 가장 먼저 고르는 것)
-  const [openDrawer, setOpenDrawer] = useState<DrawerId | null>("input");
+  // 1024px 미만(세로 배치)에서는 서랍이 캔버스를 화면 아래로 밀어내므로 닫힌 채로 시작한다
+  const [openDrawer, setOpenDrawer] = useState<DrawerId | null>(() =>
+    typeof window === "undefined" || window.innerWidth >= 1024 ? "input" : null,
+  );
   // 판정 스테이션 탭: 판정(기본) / 추이 / AI 검사
   const [stationTab, setStationTab] = useState<StationTab>("judge");
   // 현장 적용 플레이북(주소 끝이 #playbook이면 바로 연다)

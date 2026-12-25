@@ -160,6 +160,17 @@ for (const width of [1024, 1280]) {
 }
 await st.setViewportSize({ width: 1600, height: 1000 });
 
+// 휴대폰 너비로 새로 열면 서랍이 닫힌 채 툴바(캔버스)가 첫 화면에 보여야 함
+const narrow = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const np = await narrow.newPage();
+await np.goto(`${STATIC}?session=e2e-narrow`);
+await waitReady(np);
+const nbox = await np.getByTestId("inspection-toolbar").boundingBox();
+const drawerOpen = await np.getByRole("region", { name: "입력 소스" }).isVisible().catch(() => false);
+check("390px 첫 화면: 입력 서랍이 닫혀 있고 검사 툴바가 첫 화면 안에 보임", !drawerOpen && !!nbox && nbox.y < 844, `서랍 열림 ${drawerOpen}, 툴바 y=${Math.round(nbox?.y ?? -1)}`);
+await np.screenshot({ path: `${OUT}/08_390_first_view.png` });
+await narrow.close();
+
 const stPhone = await ctx.newPage();
 await stPhone.setViewportSize({ width: 390, height: 844 });
 await stPhone.goto(`${STATIC}?mode=mobile_node&session=e2e-static`);
