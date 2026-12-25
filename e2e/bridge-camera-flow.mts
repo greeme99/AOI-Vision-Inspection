@@ -66,9 +66,16 @@ const s2 = await mainCanvasStat(pc);
 check("검사 캔버스에 카메라 영상이 그려짐", s1.w > 0 && s1.sd > 5, JSON.stringify({ w: s1.w, h: s1.h, mean: s1.mean, sd: s1.sd }));
 check("카메라 영상이 계속 갱신됨(1.5초 뒤 화소가 달라짐)", s1.sig !== s2.sig);
 const tb = () => pc.getByTestId("inspection-toolbar").innerText().then((t: string) => t.replace(/\s+/g, " "));
-check("툴바가 카메라 입력을 표시", /LIVE/.test(await tb()), await tb());
+check("툴바가 입력을 '카메라 입력'으로 표시", /카메라 입력/.test(await tb()), await tb());
 await pc.screenshot({ path: `${OUT}/01_camera.png` });
 
+// 실제 흐름: 카메라 화면을 기준 양품으로 등록한 뒤 검사 개시(마스터 없이 개시하면 등록 안내 창이 뜬다)
+await pc.getByRole("button", { name: "기준 마스터", exact: true }).click();
+await pc.getByRole("button", { name: /현재 화면을 마스터로 등록/ }).click();
+await pc.getByRole("button", { name: "확정 등록" }).click();
+await pc.waitForTimeout(800);
+const masters = await pc.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("VLM_AOI_SETTINGS_V2") || "{}").masterList || {}));
+check("카메라 화면을 기준 마스터로 등록", (await pc.getByText(/PRODUCT_CODE_1/).count()) > 0, `저장된 마스터 ${masters.join(", ") || "(설정 저장 전)"}`);
 await pc.getByRole("button", { name: /검사 개시/ }).click();
 await pc.getByRole("button", { name: /검사 임시 중지/ }).waitFor({ timeout: 10_000 }).catch(() => {});
 check("카메라로 검사 개시 → '검사 임시 중지' 버튼으로 바뀜", await pc.getByRole("button", { name: /검사 임시 중지/ }).isVisible());
@@ -77,15 +84,16 @@ await pc.waitForFunction(
   null, { timeout: 20_000 },
 ).catch(() => {});
 const verdict = (await pc.getByTestId("toolbar-verdict").innerText().catch(() => "")).replace(/\s+/g, " ");
-check("카메라 프레임으로 판정이 진행됨(판정 대기에서 벗어남)", verdict !== "" && !/판정 대기/.test(verdict), verdict);
+check("카메라 프레임으로 판정이 진행됨(판정 대기에서 벗어남)", /PASS|FAIL|판정 중/.test(verdict), verdict);
+check("툴바가 검사 중 LIVE · 카메라 입력", /LIVE · 카메라 입력/.test(await tb()), await tb());
 await pc.screenshot({ path: `${OUT}/02_camera_inspecting.png` });
-// 판정 결과 창이 떠 있으면 닫고, 검사를 멈춘 뒤 카메라를 끈다
-await pc.keyboard.press("Escape").catch(() => {});
-const stopBtn = pc.getByRole("button", { name: /검사 임시 중지/ });
-if (await stopBtn.isVisible().catch(() => false)) await stopBtn.click().catch(() => {});
-await openInputDrawer(pc);
-const offBtn = pc.getByRole("button", { name: /카메라 연결 종료/ });
-if (await offBtn.isVisible().catch(() => false)) await offBtn.click().catch(() => {});
+// 판정 결과 창(OK 진단·NG 분류)이 떠 있을 수 있으므로 PC 화면을 새로 열어 브릿지 단계를 시작한다
+await pc.close();
+const pc2 = await ctx.newPage();
+pc2.on("pageerror", (e: Error) => errors.push(`pc: ${e.message}`));
+pc2.on("dialog", (d: any) => d.accept().catch(() => {}));
+await pc2.goto(`${SERVER}?session=e2e-bridge`);
+await waitReady(pc2);
 
 // ───────────── 2) 서버 모드: 스마트폰 브릿지 ─────────────
 const phone = await ctx.newPage();
@@ -96,38 +104,38 @@ await phone.getByRole("button", { name: /단일 캡처 전송/ }).waitFor({ time
 await phone.waitForTimeout(3000);
 await phone.screenshot({ path: `${OUT}/03_phone_node.png` });
 
-const sideAria = () => pc.locator("nav[aria-label='주 메뉴'] button[title='스마트폰 무선 브릿지']").getAttribute("aria-label");
-await pc.waitForFunction(
+const sideAria = () => pc2.locator("nav[aria-label='주 메뉴'] button[title='스마트폰 무선 브릿지']").getAttribute("aria-label");
+await pc2.waitForFunction(
   () => /연결됨/.test(document.querySelector("nav[aria-label='주 메뉴'] button[title='스마트폰 무선 브릿지']")?.getAttribute("aria-label") || ""),
   null, { timeout: 15_000 },
 ).catch(() => {});
 check("스마트폰 노드 접속 → PC 사이드바가 '연결됨'으로 바뀜", /연결됨/.test((await sideAria()) || ""), (await sideAria()) || "");
-await openInputDrawer(pc);
-check("입력 서랍 브릿지 카드에 '스마트폰 연결됨' 표시", await pc.getByText("스마트폰 연결됨", { exact: true }).first().isVisible().catch(() => false));
+await openInputDrawer(pc2);
+check("입력 서랍 브릿지 카드에 '스마트폰 연결됨' 표시", await pc2.getByText("스마트폰 연결됨", { exact: true }).first().isVisible().catch(() => false));
 
 await phone.getByRole("button", { name: "PROD_A_01", exact: true }).click();
-await pc.waitForFunction(() => [...document.querySelectorAll("input")].some((i) => (i as HTMLInputElement).value === "PROD_A_01"), null, { timeout: 10_000 }).catch(() => {});
-const barcodeIn = await pc.locator("input").evaluateAll((is: HTMLInputElement[]) => is.some((i) => i.value === "PROD_A_01"));
+await pc2.waitForFunction(() => [...document.querySelectorAll("input")].some((i) => (i as HTMLInputElement).value === "PROD_A_01"), null, { timeout: 10_000 }).catch(() => {});
+const barcodeIn = await pc2.locator("input").evaluateAll((is: HTMLInputElement[]) => is.some((i) => i.value === "PROD_A_01"));
 check("스마트폰에서 보낸 바코드 PROD_A_01이 PC 바코드 칸에 들어옴", barcodeIn);
 
-const feed = pc.getByLabel("스마트폰 피드 적용");
+const feed = pc2.getByLabel("스마트폰 피드 적용");
 await feed.check();
-await pc.getByRole("button", { name: /스마트폰 무선 스트림 활성 중/ }).waitFor({ timeout: 5_000 }).catch(() => {});
-check("'스마트폰 피드 적용' → 카메라 버튼이 '스마트폰 무선 스트림 활성 중'으로 바뀜", await pc.getByRole("button", { name: /스마트폰 무선 스트림 활성 중/ }).isVisible());
+await pc2.getByRole("button", { name: /스마트폰 무선 스트림 활성 중/ }).waitFor({ timeout: 5_000 }).catch(() => {});
+check("'스마트폰 피드 적용' → 카메라 버튼이 '스마트폰 무선 스트림 활성 중'으로 바뀜", await pc2.getByRole("button", { name: /스마트폰 무선 스트림 활성 중/ }).isVisible());
 await phone.getByRole("button", { name: /단일 캡처 전송/ }).click();
-await pc.waitForTimeout(3000);
-const p1 = await mainCanvasStat(pc);
+await pc2.waitForTimeout(3000);
+const p1 = await mainCanvasStat(pc2);
 check("스마트폰 프레임이 PC 검사 캔버스에 그려짐", p1.w > 0 && p1.sd > 5, JSON.stringify({ w: p1.w, h: p1.h, mean: p1.mean, sd: p1.sd }));
-await pc.getByRole("button", { name: "스마트폰 연동 QR코드 열기" }).click();
-const frameText = (await pc.getByText(/수신된 프레임: \d+개/).first().innerText().catch(() => "")) as string;
+await pc2.getByRole("button", { name: "스마트폰 연동 QR코드 열기" }).click();
+const frameText = (await pc2.getByText(/수신된 프레임: \d+개/).first().innerText().catch(() => "")) as string;
 const frames = Number(frameText.match(/(\d+)개/)?.[1] || 0);
 check("QR 창에 수신 프레임 수가 1개 이상", frames > 0, frameText);
-await pc.screenshot({ path: `${OUT}/04_pc_phone_feed.png` });
-await pc.getByRole("button", { name: "확인 및 닫기" }).click();
+await pc2.screenshot({ path: `${OUT}/04_pc_phone_feed.png` });
+await pc2.getByRole("button", { name: "확인 및 닫기" }).click();
 const phoneErr = await phone.getByText(/PC 연동 서버에 전송하지 못했습니다/).count();
 check("서버가 있을 때 스마트폰 화면에 전송 실패 안내가 없음", phoneErr === 0);
 await phone.close();
-await pc.close();
+await pc2.close();
 
 // ───────────── 3) 정적 모드(서버 없음) ─────────────
 const st = await ctx.newPage();
